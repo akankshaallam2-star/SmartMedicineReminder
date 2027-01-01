@@ -1,40 +1,50 @@
-from datetime import datetime
 import json
 import os
-from flask import Flask, render_template, redirect, url_for, request, jsonify
-from pywebpush import webpush, WebPushException
+from flask import Flask, jsonify, render_template, request, send_from_directory
+
+try:
+    from pywebpush import WebPushException, webpush
+except ImportError:
+    WebPushException = Exception
+    webpush = None
 
 app = Flask(__name__)
-medicines = []
-push_subscriptions = []
+app.secret_key = os.environ.get("SECRET_KEY", "change-this-secret")
+
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
+
+# గమనిక: ప్రొడక్షన్‌లో దీన్ని మీ DB / SQLite / Postgres టేబుల్‌లో సేవ్ చేయండి
+SUBSCRIPTIONS = []
 
 
-@app.route("/", methods=["GET", "POST"])
-def home():
-    if request.method == "POST":
-        return redirect(url_for("dashboard"))
-    return render_template("login.html")
+@app.route("/service-worker.js")
+def service_worker():
+    return send_from_directory(".", "service-worker.js", mimetype="application/javascript")
 
 
-@app.route("/dashboard")
-def dashboard():
-    today = datetime.now().strftime("%Y-%m-%d")
-    return render_template("dashboard.html", medicines=medicines, today=today)
-
-
-@app.route("/add", methods=["GET", "POST"])
-def add_medicine():
-    if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        if name:
-            medicines.append({"name": name})
-        return redirect(url_for("dashboard"))
-    return render_template("add.html")
+@app.route("/manifest.json")
+def manifest():
+    return jsonify(
+        {
+            "name": "Smart Medicine Reminder",
+            "short_name": "MedReminder",
+            "start_url": "/dashboard",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": "#ffffff",
+            "theme_color": "#0d6efd",
+            "icons": [],
+        }
+    )
 
 
 @app.route("/vapid-public-key")
 def vapid_public_key():
-    return jsonify({"publicKey": os.environ.get("VAPID_PUBLIC_KEY", "").strip()})
+    if not VAPID_PUBLIC_KEY:
+        return jsonify({"error": "VAPID_PUBLIC_KEY missing"}), 500
+    return jsonify({"publicKey": VAPID_PUBLIC_KEY})
 
 
 @app.route("/subscribe", methods=["POST"])
@@ -44,34 +54,43 @@ def subscribe():
     if not endpoint:
         return jsonify({"error": "Invalid subscription"}), 400
 
-    existing = [s for s in push_subscriptions if s.get("endpoint") != endpoint]
+    existing = [s for s in SUBSCRIPTIONS if s.get("endpoint") != endpoint]
     existing.append(data)
-    push_subscriptions.clear()
-    push_subscriptions.extend(existing)
+    SUBSCRIPTIONS[:] = existing
     return jsonify({"status": "subscribed"}), 201
 
 
 def send_push_to_all(title, body, url="/dashboard"):
-    private_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
-    claim_email = os.environ.get("VAPID_CLAIM_EMAIL", "").strip()
-    if not private_key or not claim_email:
+    if not webpush or not VAPID_PRIVATE_KEY:
         return
 
     payload = json.dumps({"title": title, "body": body, "url": url})
-    for sub in list(push_subscriptions):
+    vapid_claims = {
+        "sub": VAPID_CLAIM_EMAIL if VAPID_CLAIM_EMAIL.startswith("mailto:") else f"mailto:{VAPID_CLAIM_EMAIL}"
+    }
+
+    remaining = []
+    for sub in SUBSCRIPTIONS:
         try:
             webpush(
                 subscription_info=sub,
                 data=payload,
-                vapid_private_key=private_key,
-                vapid_claims={"sub": claim_email},
+                vapid_private_key=VAPID_PRIVATE_KEY,
+                vapid_claims=vapid_claims,
             )
-        except WebPushException as e:
-            status_code = getattr(e.response, "status_code", None)
-            if status_code in (404, 410):
-                push_subscriptions.remove(sub)
+            remaining.append(sub)
+        except WebPushException as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status not in (404, 410):
+                remaining.append(sub)
+    SUBSCRIPTIONS[:] = remaining
+
+
+@app.route("/dashboard")
+def dashboard():
+    return render_template("dashboard.html")
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
 
