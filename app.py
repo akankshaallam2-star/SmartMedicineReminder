@@ -1,4 +1,5 @@
-from flask import Flask, render_template, redirect, url_for, request
+from datetime import datetime
+from flask import Flask, render_template, redirect, url_for, request, jsonify
 
 app = Flask(__name__)
 medicines = []
@@ -11,7 +12,8 @@ def home():
 
 @app.route("/dashboard")
 def dashboard():
-    return render_template("dashboard.html", medicines=medicines)
+    today = datetime.now().strftime("%Y-%m-%d")
+    return render_template("dashboard.html", medicines=medicines, today=today)
 
 @app.route("/add", methods=["GET", "POST"])
 def add_medicine():
@@ -23,10 +25,23 @@ def add_medicine():
             medicines.append({
                 "name": name,
                 "time": time,
-                "meal_timing": meal_timing
+                "meal_timing": meal_timing,
+                "taken_date": ""
             })
         return redirect(url_for("dashboard"))
-    return render_template("dashboard.html", medicines=medicines)
+    return render_template("dashboard.html", medicines=medicines, today=datetime.now().strftime("%Y-%m-%d"))
+
+@app.route("/taken", methods=["POST"])
+def mark_taken():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip().lower()
+    time = (data.get("time") or "").strip()
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    for med in medicines:
+        if med.get("name", "").strip().lower() == name and med.get("time", "").strip() == time:
+            med["taken_date"] = today
+    return jsonify({"ok": True, "taken_date": today})
 
 @app.route("/delete/<int:index>")
 def delete_medicine(index):
@@ -36,3 +51,4 @@ def delete_medicine(index):
 
 if __name__ == "__main__":
     app.run(debug=True)
+
