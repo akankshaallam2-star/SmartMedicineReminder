@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard - Medicine Reminder</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#4f46e5">
   <style>
     * { box-sizing: border-box; }
 
@@ -334,7 +336,6 @@
         if (isTakenToday(row, key, dateKey, takenMap)) return;
         if (snoozeUntil[key] && Date.now() < snoozeUntil[key]) return;
 
-        // అదే నిమిషంలో లేదా ఆలస్యంగా (అదే రోజు) ట్రిగ్గర్ అయితే, ఒకసారి మాత్రమే మోగుతుంది
         if (time === currentTime || (time < currentTime && !triggeredToday[key])) {
           triggerAlert(name, time, meal, key, row);
         }
@@ -345,6 +346,9 @@
     window.addEventListener("load", () => {
       syncRows();
       checkReminders();
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/static/service-worker.js").catch(() => {});
+      }
     });
     setInterval(checkReminders, 5000);
   </script>
