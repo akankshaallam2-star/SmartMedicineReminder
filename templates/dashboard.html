@@ -1,23 +1,28 @@
+<!-- రిమైండర్ వచ్చినప్పుడు కనిపించే Taken / Not Taken అలర్ట్ బాక్స్ -->
+<div id="activeAlertBox" style="display:none; background:#fff3cd; border:1px solid #ffc107; padding:14px; margin:12px 0; border-radius:6px;">
+  <strong id="alertTitle">⏰ Medicine Reminder</strong>
+  <p id="alertMessage" style="margin:6px 0;"></p>
+  <button type="button" onclick="markMedicineStatus('Taken')">Taken (Stop Sound)</button>
+  <button type="button" onclick="markMedicineStatus('Not Taken')">Not Taken (Snooze 5m)</button>
+</div>
+
 <div style="margin: 12px 0;">
-  <button type="button" id="enableAlertBtn" onclick="enableAlerts()">Enable Sound & Notification</button>
+  <button type="button" onclick="enableAlerts()">Enable Sound & Notification</button>
   <button type="button" onclick="playAlarmSound()">Test Sound</button>
-  <button type="button" onclick="stopAlarmSound()">Stop Sound</button>
   <span id="alertStatus" style="margin-left: 8px; font-size: 14px;"></span>
 </div>
 
 <script>
   let audioCtx = null;
   let alarmInterval = null;
-  let notifiedKeys = new Set();
+  let currentAlert = null; // { medName, medTime, key }
+  const statusMap = {}; // { key: "Taken" | "Not Taken" }
+  const snoozeUntil = {}; // { key: timestamp }
 
   function enableAlerts() {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!audioCtx) {
-      audioCtx = new AudioContext();
-    }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume();
-    }
+    if (!audioCtx) audioCtx = new AudioContext();
+    if (audioCtx.state === "suspended") audioCtx.resume();
 
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission().then(() => updateAlertStatus());
@@ -29,6 +34,7 @@
 
   function updateAlertStatus() {
     const el = document.getElementById("alertStatus");
+    if (!el) return;
     const notif = ("Notification" in window) ? Notification.permission : "unsupported";
     el.textContent = `Sound: Ready | Notification: ${notif}`;
   }
@@ -41,7 +47,6 @@
     osc.frequency.setValueAtTime(880, audioCtx.currentTime);
     gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
     osc.connect(gain);
-    gain.connect(audioCtx.currentTime ? gain.destination : audioCtx.destination);
     gain.connect(audioCtx.destination);
     osc.start();
     osc.stop(audioCtx.currentTime + 0.4);
@@ -52,12 +57,10 @@
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       audioCtx = new AudioContext();
     }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume();
-    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
     stopAlarmSound();
     playBeepOnce();
-    alarmInterval = setInterval(playBeepOnce, 1500);
+    alarmInterval = setInterval(playBeepOnce, 1800);
   }
 
   function stopAlarmSound() {
@@ -73,13 +76,46 @@
     }
   }
 
+  function triggerAlert(medName, medTime, key) {
+    if (currentAlert && currentAlert.key === key && alarmInterval) return;
+    currentAlert = { medName, medTime, key };
+
+    document.getElementById("alertTitle").textContent = `⏰ Reminder: ${medName} (${medTime})`;
+    document.getElementById("alertMessage").textContent = "మెడిసిన్ తీసుకున్నారా? Taken నొక్కితే సౌండ్ ఆగిపోతుంది.";
+    document.getElementById("activeAlertBox").style.display = "block";
+
+    playAlarmSound();
+    showBrowserNotification("Medicine Reminder", `Time to take ${medName} (${medTime})`);
+  }
+
+  function markMedicineStatus(status) {
+    if (!currentAlert) return;
+    const { medName, medTime, key } = currentAlert;
+    statusMap[key] = status;
+
+    stopAlarmSound();
+
+    if (status === "Taken") {
+      document.getElementById("activeAlertBox").style.display = "none";
+      currentAlert = null;
+    } else {
+      // Not Taken: 5 నిమిషాల తర్వాత మళ్లీ రిమైండ్ చేస్తుంది
+      snoozeUntil[key] = Date.now() + 5 * 60 * 1000;
+      document.getElementById("alertMessage").textContent =
+        `${medName} — Not Taken గా మార్క్ చేయబడింది. 5 నిమిషాల తర్వాత మళ్లీ సౌండ్ వస్తుంది.`;
+    }
+
+    const badge = document.getElementById("status-" + CSS.escape(key));
+    if (badge) badge.textContent = ` [${status}]`;
+  }
+
   function checkReminders() {
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, "0");
     const mm = String(now.getMinutes()).padStart(2, "0");
     const currentTime = `${hh}:${mm}`;
 
-    // పేజీలో కనిపిస్తున్న "Reminder: dolo (14:30)" టెక్స్ట్ లేదా లిస్ట్ ఐటెమ్స్‌ను చెక్ చేస్తుంది
+    // పేజీలో కనిపిస్తున్న "Reminder: dolo (14:30)" లేదా లిస్ట్ ఐటెమ్స్‌ను చెక్ చేస్తుంది
     const text = document.body.innerText || "";
     const matches = [...text.matchAll(/Reminder:\s*([^\n(]+)\s*\((\d{2}:\d{2})\)/g)];
 
@@ -88,10 +124,11 @@
       const medTime = m[2].trim();
       const key = `${medName}-${medTime}-${now.toDateString()}`;
 
-      if (medTime === currentTime && !notifiedKeys.has(key)) {
-        notifiedKeys.add(key);
-        playAlarmSound();
-        showBrowserNotification("Medicine Reminder", `Time to take ${medName} (${medTime})`);
+      if (statusMap[key] === "Taken") return;
+      if (snoozeUntil[key] && Date.now() < snoozeUntil[key]) return;
+
+      if (medTime <= currentTime) {
+        triggerAlert(medName, medTime, key);
       }
     });
   }
