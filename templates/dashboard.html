@@ -7,11 +7,9 @@
   <style>
     body { font-family: Arial, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; }
     .top-bar { display: flex; justify-content: space-between; align-items: center; }
-    .banner { background: #fff3cd; border: 1px solid #ffe69c; padding: 12px; border-radius: 6px; margin: 14px 0; }
     .alert-box { display: none; background: #ffe8cc; border: 2px solid #f59f00; padding: 14px; border-radius: 8px; margin: 14px 0; }
     .med-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 8px; }
-    .controls { margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button { padding: 8px 12px; cursor: pointer; }
+    button { padding: 8px 12px; cursor: pointer; margin-right: 6px; }
   </style>
 </head>
 <body>
@@ -20,19 +18,11 @@
     <a href="/">Logout</a>
   </div>
 
-  <!-- రిమైండర్ వచ్చినప్పుడు కనిపించే Taken / Not Taken అలర్ట్ బాక్స్ -->
   <div id="activeAlertBox" class="alert-box">
-    <strong id="alertTitle">⏰ Medicine Reminder</strong>
+    <strong id="alertTitle">Reminder</strong>
     <p id="alertMessage" style="margin: 6px 0 10px;"></p>
     <button type="button" onclick="markMedicineStatus('Taken')">Taken (Stop Sound)</button>
     <button type="button" onclick="markMedicineStatus('Not Taken')">Not Taken (Snooze 5m)</button>
-  </div>
-
-  <div class="controls">
-    <button type="button" onclick="enableAlerts()">Enable Sound & Notification</button>
-    <button type="button" onclick="playAlarmSound()">Test Sound</button>
-    <button type="button" onclick="stopAlarmSound()">Stop Sound</button>
-    <span id="alertStatus" style="font-size: 14px;"></span>
   </div>
 
   <h3>Add Medicine</h3>
@@ -72,21 +62,11 @@
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
 
-    function enableAlerts() {
+    function unlockAlertsSilently() {
       ensureAudioContext();
       if ("Notification" in window && Notification.permission === "default") {
-        Notification.requestPermission().then(() => updateAlertStatus());
-      } else {
-        updateAlertStatus();
+        Notification.requestPermission();
       }
-      playBeepOnce();
-    }
-
-    function updateAlertStatus() {
-      const el = document.getElementById("alertStatus");
-      if (!el) return;
-      const notif = ("Notification" in window) ? Notification.permission : "unsupported";
-      el.textContent = `Sound: Ready | Notification: ${notif}`;
     }
 
     function playBeepOnce() {
@@ -126,9 +106,9 @@
       if (currentAlert && currentAlert.key === key && alarmInterval) return;
       currentAlert = { medName, medTime, key, rowEl };
 
-      document.getElementById("alertTitle").textContent = `⏰ Reminder: ${medName} (${medTime})`;
+      document.getElementById("alertTitle").textContent = `Reminder: ${medName} (${medTime})`;
       document.getElementById("alertMessage").textContent =
-        "మెడిసిన్ తీసుకున్నారా? 'Taken' నొక్కితే సౌండ్ ఆగిపోతుంది.";
+        "Did you take your medicine? Click 'Taken' to stop the sound.";
       document.getElementById("activeAlertBox").style.display = "block";
 
       playAlarmSound();
@@ -152,7 +132,7 @@
       } else {
         snoozeUntil[key] = Date.now() + 5 * 60 * 1000;
         document.getElementById("alertMessage").textContent =
-          `${medName} — Not Taken గా మార్క్ చేశారు. 5 నిమిషాల తర్వాత మళ్లీ సౌండ్ వస్తుంది.`;
+          `${medName} marked as Not Taken. Sound will repeat after 5 minutes.`;
       }
     }
 
@@ -178,11 +158,9 @@
       });
     }
 
+    document.addEventListener("pointerdown", unlockAlertsSilently, { once: true });
     setInterval(checkReminders, 10000);
-    window.addEventListener("load", () => {
-      updateAlertStatus();
-      checkReminders();
-    });
+    window.addEventListener("load", checkReminders);
   </script>
 </body>
 </html>
