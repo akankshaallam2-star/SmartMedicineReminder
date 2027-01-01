@@ -21,7 +21,7 @@ VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
 VAPID_PRIVATE_KEY_FILE = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip()
 VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
 
-# గమనిక: ప్రొడక్షన్‌లో వీటిని DB / SQLite / Postgres టేబుల్‌లో సేవ్ చేయండి
+# Note: In production, store these in your database (SQLite / Postgres).
 SUBSCRIPTIONS = []
 MEDICINES = []
 
@@ -48,7 +48,7 @@ def _handle_add_medicine():
         send_now = request.form.get("send_now") in ("1", "true", "on", "yes")
 
         if not name:
-            flash("మెడిసిన్ పేరు ఇవ్వండి.")
+            flash("Please enter a medicine name.")
             return redirect("/add-medicine")
 
         item = {
@@ -62,23 +62,23 @@ def _handle_add_medicine():
 
         if send_now and SUBSCRIPTIONS:
             try:
-                body = f"{name} వేసుకునే సమయం అయింది!" + (f" ({time_str})" if time_str else "")
+                body = f"Time to take {name}!" + (f" ({time_str})" if time_str else "")
                 send_push_to_all(title="Medicine Reminder", body=body, url="/dashboard")
             except Exception as exc:
-                flash(f"మెడిసిన్ సేవ్ అయింది, కానీ పుష్ పంపడంలో లోపం: {exc}")
+                flash(f"Medicine saved, but failed to send push notification: {exc}")
                 return redirect("/dashboard")
 
-        flash("మెడిసిన్ రిమైండర్ సేవ్ అయింది!")
+        flash("Medicine reminder saved!")
         return redirect("/dashboard")
 
-    # templates/add_medicine.html లేకపోతే చిన్న fallback HTML ఫామ్ చూపిస్తుంది
+    # Fallback HTML form if templates/add_medicine.html is not present.
     template_path = os.path.join(app.root_path, "templates", "add_medicine.html")
     if os.path.exists(template_path):
         return render_template("add_medicine.html", today=date.today().isoformat())
 
     return """
     <!doctype html>
-    <html lang="te">
+    <html lang="en">
     <head>
       <meta charset="utf-8">
       <title>Add Medicine</title>
@@ -93,20 +93,20 @@ def _handle_add_medicine():
       <h2>Add Medicine</h2>
       <form method="post">
         <label>Medicine Name
-          <input type="text" name="name" required placeholder="ఉదా: Dolo 650">
+          <input type="text" name="name" required placeholder="e.g. Dolo 650">
         </label>
         <label>Reminder Time
           <input type="time" name="time">
         </label>
         <label>Notes / Dosage
-          <input type="text" name="notes" placeholder="ఉదా: భోజనం తర్వాత 1 టాబ్లెట్">
+          <input type="text" name="notes" placeholder="e.g. 1 tablet after lunch">
         </label>
         <label>
-          <input type="checkbox" name="send_now" value="1"> ఇప్పుడే టెస్ట్ నోటిఫికేషన్ పంపండి
+          <input type="checkbox" name="send_now" value="1"> Send test notification now
         </label>
         <button type="submit">Save Medicine</button>
       </form>
-      <p><a href="/dashboard">← Back to Dashboard</a></p>
+      <p><a href="/dashboard">Back to Dashboard</a></p>
     </body>
     </html>
     """
@@ -156,7 +156,7 @@ def subscribe():
 
 
 def _resolve_vapid_private_key():
-    # 1) Render Secret File ఉంటే అదే వాడండి (డిలీట్ చేయకూడదు)
+    # 1) Use Render Secret File if available (do not delete it).
     secret_path = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip() or VAPID_PRIVATE_KEY_FILE
     if secret_path and os.path.exists(secret_path):
         with open(secret_path, "rb") as f:
@@ -172,7 +172,7 @@ def _resolve_vapid_private_key():
         tmp.close()
         return tmp.name, True
 
-    # 2) Fallback: Environment లోని VAPID_PRIVATE_KEY
+    # 2) Fallback: VAPID_PRIVATE_KEY from environment variables.
     raw_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip() or VAPID_PRIVATE_KEY
     cleaned = (raw_key or "").strip().strip('"').strip("'")
     if not cleaned:
@@ -264,7 +264,7 @@ def send_push_to_all(title, body, url="/dashboard"):
     return errors
 
 
-# టెస్ట్ పూర్తయ్యాక భద్రత కోసం ఈ రూట్‌ను తొలగించండి
+# Remove or protect this route after testing is complete.
 @app.route("/test-push", methods=["GET", "POST"])
 def test_push():
     if not SUBSCRIPTIONS:
@@ -272,7 +272,7 @@ def test_push():
     try:
         errors = send_push_to_all(
             title="Medicine Reminder",
-            body="మీ మెడిసిన్ వేసుకునే సమయం అయింది!",
+            body="Time to take your medicine!",
             url="/dashboard",
         )
         return jsonify({"status": "sent", "subscribers": len(SUBSCRIPTIONS), "errors": errors})
