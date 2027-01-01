@@ -65,11 +65,14 @@ def subscribe():
 
 def _write_temp_vapid_pem(raw_key):
     cleaned = (raw_key or "").strip().strip('"').strip("'")
-    cleaned = cleaned.replace("\\n", "\n").strip()
+    cleaned = cleaned.replace("\\r", "").replace("\\n", "\n").replace("\r", "").strip()
     if not cleaned:
         raise ValueError("VAPID_PRIVATE_KEY is empty")
-    if not cleaned.startswith("-----BEGIN"):
-        raise ValueError("VAPID_PRIVATE_KEY must be PEM format (-----BEGIN PRIVATE KEY-----)")
+
+    if "BEGIN" not in cleaned:
+        raise ValueError(
+            f"VAPID_PRIVATE_KEY is not PEM (len={len(cleaned)}, starts_with={cleaned[:12]!r})"
+        )
 
     tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".pem", delete=False, encoding="utf-8")
     tmp.write(cleaned + "\n")
