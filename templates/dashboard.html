@@ -22,11 +22,11 @@
     }
 
     .card {
-      background: rgba(255, 255, 255, 0.94);
+      background: rgba(255, 255, 255, 0.95);
       border-radius: 18px;
       padding: 22px 24px;
       box-shadow: 0 12px 30px rgba(30, 41, 59, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.85);
       margin-bottom: 18px;
     }
 
@@ -45,23 +45,20 @@
     .top-bar h2 {
       margin: 0;
       font-size: 26px;
-      letter-spacing: 0.2px;
     }
 
     .logout-btn {
       text-decoration: none;
       color: #ffffff;
-      background: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.22);
       padding: 9px 16px;
       border-radius: 999px;
       font-weight: 600;
       border: 1px solid rgba(255, 255, 255, 0.35);
-      transition: transform 0.15s ease, background 0.15s ease;
     }
 
     .logout-btn:hover {
-      background: rgba(255, 255, 255, 0.32);
-      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.34);
     }
 
     h3 {
@@ -78,13 +75,7 @@
       border-radius: 16px;
       padding: 18px 20px;
       margin-bottom: 18px;
-      box-shadow: 0 12px 26px rgba(234, 88, 12, 0.18);
-      animation: pulseBorder 1.6s infinite alternate;
-    }
-
-    @keyframes pulseBorder {
-      from { box-shadow: 0 10px 22px rgba(234, 88, 12, 0.16); }
-      to   { box-shadow: 0 14px 32px rgba(234, 88, 12, 0.32); }
+      box-shadow: 0 12px 26px rgba(234, 88, 12, 0.2);
     }
 
     .alert-title {
@@ -115,18 +106,10 @@
       background: #f8fafc;
       color: #0f172a;
       outline: none;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     .add-form input[type="text"] {
       flex: 1 1 200px;
-    }
-
-    .add-form input:focus,
-    .add-form select:focus {
-      border-color: #6366f1;
-      background: #ffffff;
-      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
     }
 
     button {
@@ -136,18 +119,11 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-
-    button:hover {
-      transform: translateY(-1px);
-      opacity: 0.96;
     }
 
     .btn-add {
       background: linear-gradient(135deg, #10b981, #059669);
       color: #ffffff;
-      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.28);
     }
 
     .btn-taken {
@@ -216,10 +192,6 @@
       border: 1px solid #fecaca;
     }
 
-    .delete-link:hover {
-      background: #fecaca;
-    }
-
     .empty-state {
       color: #64748b;
       margin: 0;
@@ -277,11 +249,41 @@
   </div>
 
   <script>
+    const STORAGE_KEY = "medicine_taken_status_v1";
     let audioCtx = null;
     let alarmInterval = null;
     let currentAlert = null;
-    const statusMap = {};
     const snoozeUntil = {};
+
+    function loadTakenMap() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveTakenMap(map) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+      } catch (e) {}
+    }
+
+    function getDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function buildMedKey(medName, medTime, mealTiming, dateKey) {
+      return [
+        medName.trim().toLowerCase(),
+        medTime.trim(),
+        (mealTiming || "After Food").trim().toLowerCase(),
+        dateKey
+      ].join("|");
+    }
 
     function ensureAudioContext() {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -329,6 +331,25 @@
       }
     }
 
+    function syncBadgesFromStorage() {
+      const takenMap = loadTakenMap();
+      const dateKey = getDateKey(new Date());
+      const rows = document.querySelectorAll("#medicineList .med-row");
+
+      rows.forEach((row) => {
+        const medName = (row.dataset.name || "").trim();
+        const medTime = (row.dataset.time || "").trim();
+        const mealTiming = (row.dataset.meal || "After Food").trim();
+        if (!medName || !medTime) return;
+
+        const key = buildMedKey(medName, medTime, mealTiming, dateKey);
+        const badge = row.querySelector(".status-badge");
+        if (badge && takenMap[key]) {
+          badge.textContent = `[${takenMap[key]}]`;
+        }
+      });
+    }
+
     function triggerAlert(medName, medTime, mealTiming, key, rowEl) {
       if (currentAlert && currentAlert.key === key && alarmInterval) return;
       currentAlert = { medName, medTime, mealTiming, key, rowEl };
@@ -345,19 +366,28 @@
     function markMedicineStatus(status) {
       if (!currentAlert) return;
       const { medName, key, rowEl } = currentAlert;
-      statusMap[key] = status;
       stopAlarmSound();
 
-      if (rowEl) {
-        const badge = rowEl.querySelector(".status-badge");
-        if (badge) badge.textContent = `[${status}]`;
-      }
-
+      const takenMap = loadTakenMap();
       if (status === "Taken") {
+        takenMap[key] = "Taken";
+        saveTakenMap(takenMap);
+
+        if (rowEl) {
+          const badge = rowEl.querySelector(".status-badge");
+          if (badge) badge.textContent = "[Taken]";
+        }
         document.getElementById("activeAlertBox").style.display = "none";
         currentAlert = null;
       } else {
+        takenMap[key] = "Not Taken";
+        saveTakenMap(takenMap);
         snoozeUntil[key] = Date.now() + 5 * 60 * 1000;
+
+        if (rowEl) {
+          const badge = rowEl.querySelector(".status-badge");
+          if (badge) badge.textContent = "[Not Taken]";
+        }
         document.getElementById("alertMessage").textContent =
           `${medName} marked as Not Taken. Sound will repeat after 5 minutes.`;
       }
@@ -368,6 +398,8 @@
       const hh = String(now.getHours()).padStart(2, "0");
       const mm = String(now.getMinutes()).padStart(2, "0");
       const currentTime = `${hh}:${mm}`;
+      const dateKey = getDateKey(now);
+      const takenMap = loadTakenMap();
 
       const rows = document.querySelectorAll("#medicineList .med-row");
       rows.forEach((row) => {
@@ -376,8 +408,8 @@
         const mealTiming = (row.dataset.meal || "After Food").trim();
         if (!medName || !medTime) return;
 
-        const key = `${medName}-${medTime}-${mealTiming}-${now.toDateString()}`;
-        if (statusMap[key] === "Taken") return;
+        const key = buildMedKey(medName, medTime, mealTiming, dateKey);
+        if (takenMap[key] === "Taken") return;
         if (snoozeUntil[key] && Date.now() < snoozeUntil[key]) return;
 
         if (medTime <= currentTime) {
@@ -388,7 +420,10 @@
 
     document.addEventListener("pointerdown", unlockAlertsSilently, { once: true });
     setInterval(checkReminders, 10000);
-    window.addEventListener("load", checkReminders);
+    window.addEventListener("load", () => {
+      syncBadgesFromStorage();
+      checkReminders();
+    });
   </script>
 </body>
 </html>
