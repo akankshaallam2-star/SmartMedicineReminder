@@ -70,8 +70,23 @@ def _write_temp_vapid_pem(raw_key):
     if not cleaned:
         raise ValueError("VAPID_PRIVATE_KEY is empty")
 
-    pem_text = cleaned.replace("\\r", "").replace("\\n", "\n").replace("\r", "").strip()
-    key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
+    text = cleaned.replace("\\r", "").replace("\\n", "\n").replace("\r", "").strip()
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+    if lines and lines[0].startswith("-----BEGIN") and lines[-1].startswith("-----END"):
+        header, footer = lines[0], lines[-1]
+        body = "".join(lines[1:-1]).replace(" ", "")
+        wrapped = "\n".join(body[i:i + 64] for i in range(0, len(body), 64))
+        pem_text = f"{header}\n{wrapped}\n{footer}\n"
+    else:
+        pem_text = "\n".join(lines) + "\n"
+
+    try:
+        key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
+    except Exception as exc:
+        body_len = len("".join(lines[1:-1])) if len(lines) >= 3 else 0
+        raise ValueError(f"PEM check failed (lines={len(lines)}, body_len={body_len}): {exc}") from exc
+
     clean_pem = key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
