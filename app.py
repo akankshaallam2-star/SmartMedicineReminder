@@ -249,6 +249,7 @@ def _handle_add_medicine():
             "name": name,
             "time": time_str,
             "notes": notes,
+            "status": "pending",
             "created_on": date.today().isoformat(),
         }
         medicines.append(item)
@@ -257,7 +258,13 @@ def _handle_add_medicine():
         if send_now and subs:
             try:
                 body = f"Time to take {name}!" + (f" ({time_str})" if time_str else "")
-                send_push_to_user(uid, title="Medicine Reminder", body=body, url="/dashboard")
+                send_push_to_user(
+                    uid,
+                    title="Medicine Reminder",
+                    body=body,
+                    url="/dashboard",
+                    medicine_id=item["id"],
+                )
             except Exception as exc:
                 flash(f"Medicine saved, but failed to send push notification: {exc}")
                 return redirect("/dashboard")
@@ -296,200 +303,4 @@ def _handle_add_medicine():
           <input type="text" name="notes" placeholder="e.g. 1 tablet after lunch">
         </label>
         <label>
-          <input type="checkbox" name="send_now" value="1"> Send test notification now
-        </label>
-        <button type="submit">Save Medicine</button>
-      </form>
-      <p><a href="/dashboard">Back to Dashboard</a> | <a href="/logout">Logout</a></p>
-    </body>
-    </html>
-    """
-
-
-@app.route("/add-medicine", methods=["GET", "POST"])
-@login_required
-def add_medicine():
-    return _handle_add_medicine()
-
-
-@app.route("/add_medicine", methods=["GET", "POST"])
-@app.route("/add", methods=["GET", "POST"])
-@login_required
-def add_medicine_legacy():
-    return _handle_add_medicine()
-
-
-@app.route("/service-worker.js")
-def service_worker():
-    response = send_from_directory("static", "service-worker.js", mimetype="application/javascript")
-    response.headers["Service-Worker-Allowed"] = "/"
-    return response
-
-
-@app.route("/manifest.json")
-def manifest():
-    return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
-
-
-@app.route("/vapid-public-key")
-def vapid_public_key():
-    if not VAPID_PUBLIC_KEY:
-        return jsonify({"error": "VAPID_PUBLIC_KEY missing"}), 500
-    return jsonify({"publicKey": VAPID_PUBLIC_KEY})
-
-
-@app.route("/subscribe", methods=["POST"])
-@login_required
-def subscribe():
-    data = request.get_json(silent=True) or {}
-    endpoint = data.get("endpoint")
-    if not endpoint:
-        return jsonify({"error": "Invalid subscription"}), 400
-
-    uid = g.user["id"]
-    user_subs = SUBSCRIPTIONS_BY_USER.setdefault(uid, [])
-    existing = [s for s in user_subs if s.get("endpoint") != endpoint]
-    existing.append(data)
-    SUBSCRIPTIONS_BY_USER[uid] = existing
-    return jsonify({"status": "subscribed"}), 201
-
-
-def _resolve_vapid_private_key():
-    # 1) Use Render Secret File if available (do not delete it).
-    secret_path = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip() or VAPID_PRIVATE_KEY_FILE
-    if secret_path and os.path.exists(secret_path):
-        with open(secret_path, "rb") as f:
-            pem_bytes = f.read()
-        key = load_pem_private_key(pem_bytes, password=None)
-        clean_pem = key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.PKCS8,
-            encryption_algorithm=serialization.NoEncryption(),
-        )
-        tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
-        tmp.write(clean_pem)
-        tmp.close()
-        return tmp.name, True
-
-    # 2) Fallback: VAPID_PRIVATE_KEY from environment variables.
-    raw_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip() or VAPID_PRIVATE_KEY
-    cleaned = (raw_key or "").strip().strip('"').strip("'")
-    if not cleaned:
-        raise ValueError("VAPID_PRIVATE_KEY_FILE or VAPID_PRIVATE_KEY is missing")
-
-    text = cleaned.replace("\\r", "").replace("\\n", "\n").replace("\r", "").strip()
-    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-
-    if lines and lines[0].startswith("-----BEGIN") and lines[-1].startswith("-----END"):
-        header, footer = lines[0], lines[-1]
-        body = "".join(lines[1:-1]).replace(" ", "")
-        wrapped = "\n".join(body[i:i + 64] for i in range(0, len(body), 64))
-        pem_text = f"{header}\n{wrapped}\n{footer}\n"
-    else:
-        pem_text = "\n".join(lines) + "\n"
-
-    try:
-        key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
-    except Exception as exc:
-        body_str = "".join(lines[1:-1]) if len(lines) >= 3 else ""
-        if not body_str and len(lines) == 1:
-            padded = lines[0] + "=" * (-len(lines[0]) % 4)
-            try:
-                raw_bytes = base64.urlsafe_b64decode(padded.encode("utf-8"))
-                if len(raw_bytes) == 32:
-                    from cryptography.hazmat.primitives.asymmetric import ec
-
-                    key = ec.derive_private_key(int.from_bytes(raw_bytes, "big"), ec.SECP256R1())
-                else:
-                    raise ValueError(f"Unexpected raw key length: {len(raw_bytes)}")
-            except Exception as raw_exc:
-                raise ValueError(f"PEM/raw key check failed: {raw_exc}") from raw_exc
-        else:
-            raise ValueError(
-                f"PEM check failed (lines={len(lines)}, body_len={len(body_str)}): {exc}"
-            ) from exc
-
-    clean_pem = key.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    )
-    tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
-    tmp.write(clean_pem)
-    tmp.close()
-    return tmp.name, True
-
-
-def send_push_to_user(user_id, title, body, url="/dashboard"):
-    if not webpush:
-        raise RuntimeError("pywebpush missing")
-
-    subs = SUBSCRIPTIONS_BY_USER.get(user_id, [])
-    if not subs:
-        return []
-
-    payload = json.dumps({"title": title, "body": body, "url": url})
-    vapid_claims = {
-        "sub": VAPID_CLAIM_EMAIL if VAPID_CLAIM_EMAIL.startswith("mailto:") else f"mailto:{VAPID_CLAIM_EMAIL}"
-    }
-    pem_path, is_temp = _resolve_vapid_private_key()
-
-    remaining = []
-    errors = []
-    try:
-        for sub in subs:
-            try:
-                webpush(
-                    subscription_info=sub,
-                    data=payload,
-                    vapid_private_key=pem_path,
-                    vapid_claims=vapid_claims,
-                )
-                remaining.append(sub)
-            except WebPushException as exc:
-                status = getattr(getattr(exc, "response", None), "status_code", None)
-                errors.append(f"WebPushException({status}): {exc}")
-                if status not in (403, 404, 410):
-                    remaining.append(sub)
-            except Exception as exc:
-                errors.append(f"{type(exc).__name__}: {exc}")
-                remaining.append(sub)
-    finally:
-        if is_temp:
-            try:
-                os.remove(pem_path)
-            except OSError:
-                pass
-
-    SUBSCRIPTIONS_BY_USER[user_id] = remaining
-    if errors and not remaining:
-        raise RuntimeError(" | ".join(errors))
-    return errors
-
-
-# Remove or protect this route after testing is complete.
-@app.route("/test-push", methods=["GET", "POST"])
-@login_required
-def test_push():
-    uid = g.user["id"]
-    subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
-    if not subs:
-        return jsonify({"error": "No subscriptions found. Click Enable Notifications first."}), 400
-    try:
-        errors = send_push_to_user(
-            uid,
-            title="Medicine Reminder",
-            body="Time to take your medicine!",
-            url="/dashboard",
-        )
-        return jsonify({
-            "status": "sent",
-            "subscribers": len(SUBSCRIPTIONS_BY_USER.get(uid, [])),
-            "errors": errors,
-        })
-    except Exception as exc:
-        return jsonify({"error": f"{type(exc).__name__}: {exc}"}), 500
-
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+          <input type="checkbox" name="send_now" value="1">
