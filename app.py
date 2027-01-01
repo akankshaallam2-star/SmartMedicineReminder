@@ -2,6 +2,8 @@ from datetime import date
 import json
 import os
 import tempfile
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
 
 try:
@@ -69,13 +71,16 @@ def _write_temp_vapid_pem(raw_key):
     if not cleaned:
         raise ValueError("VAPID_PRIVATE_KEY is empty")
 
-    if "BEGIN" not in cleaned:
-        raise ValueError(
-            f"VAPID_PRIVATE_KEY is not PEM (len={len(cleaned)}, starts_with={cleaned[:12]!r})"
-        )
+    # PEM లోడ్ చేసి తిరిగి శుభ్రమైన PKCS8 PEM గా రాయండి
+    key = load_pem_private_key(cleaned.encode("utf-8"), password=None)
+    clean_pem = key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
 
-    tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".pem", delete=False, encoding="utf-8")
-    tmp.write(cleaned + "\n")
+    tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
+    tmp.write(clean_pem)
     tmp.close()
     return tmp.name
 
