@@ -1,6 +1,6 @@
 import json
 import os
-from flask import Flask, jsonify, render_template, request, send_from_directory
+from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
 
 try:
     from pywebpush import WebPushException, webpush
@@ -17,6 +17,16 @@ VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.co
 
 # గమనిక: ప్రొడక్షన్‌లో దీన్ని మీ DB / SQLite / Postgres టేబుల్‌లో సేవ్ చేయండి
 SUBSCRIPTIONS = []
+
+
+@app.route("/")
+def index():
+    return redirect("/dashboard")
+
+
+@app.route("/dashboard")
+def dashboard():
+    return render_template("dashboard.html")
 
 
 @app.route("/service-worker.js")
@@ -86,11 +96,5 @@ def send_push_to_all(title, body, url="/dashboard"):
     SUBSCRIPTIONS[:] = remaining
 
 
-@app.route("/dashboard")
-def dashboard():
-    return render_template("dashboard.html")
-
-
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
-
