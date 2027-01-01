@@ -57,10 +57,6 @@
       border: 1px solid rgba(255, 255, 255, 0.35);
     }
 
-    .logout-btn:hover {
-      background: rgba(255, 255, 255, 0.34);
-    }
-
     h3 {
       margin: 0 0 14px;
       font-size: 18px;
@@ -149,6 +145,12 @@
       margin-bottom: 10px;
     }
 
+    .med-row.is-taken {
+      opacity: 0.72;
+      background: linear-gradient(90deg, #ecfdf5 0%, #dcfce7 100%);
+      border-color: #86efac;
+    }
+
     .med-row:last-child {
       margin-bottom: 0;
     }
@@ -178,7 +180,7 @@
       margin-left: 8px;
       font-size: 12px;
       font-weight: 700;
-      color: #4f46e5;
+      color: #15803d;
     }
 
     .delete-link {
@@ -232,7 +234,11 @@
         {% if medicines %}
           {% for med in medicines %}
             {% set timing = med.meal_timing if med.meal_timing else "After Food" %}
-            <div class="med-row" data-name="{{ med.name }}" data-time="{{ med.time }}" data-meal="{{ timing }}">
+            <div class="med-row"
+                 data-name="{{ med.name }}"
+                 data-time="{{ med.time }}"
+                 data-meal="{{ timing }}"
+                 data-taken-date="{{ med.taken_date or '' }}">
               <div>
                 <strong>{{ med.name }}</strong> — Time: {{ med.time }}
                 <span class="meal-tag {{ 'meal-before' if timing == 'Before Food' else 'meal-after' }}">{{ timing }}</span>
@@ -331,6 +337,17 @@
       }
     }
 
+    function applyRowTakenUI(rowEl, status) {
+      if (!rowEl) return;
+      const badge = rowEl.querySelector(".status-badge");
+      if (badge) badge.textContent = `[${status}]`;
+      if (status === "Taken") {
+        rowEl.classList.add("is-taken");
+      } else {
+        rowEl.classList.remove("is-taken");
+      }
+    }
+
     function syncBadgesFromStorage() {
       const takenMap = loadTakenMap();
       const dateKey = getDateKey(new Date());
@@ -343,9 +360,14 @@
         if (!medName || !medTime) return;
 
         const key = buildMedKey(medName, medTime, mealTiming, dateKey);
-        const badge = row.querySelector(".status-badge");
-        if (badge && takenMap[key]) {
-          badge.textContent = `[${takenMap[key]}]`;
+        const serverTakenToday = (row.dataset.takenDate || "").trim() === dateKey;
+
+        if (serverTakenToday) {
+          takenMap[key] = "Taken";
+          saveTakenMap(takenMap);
+          applyRowTakenUI(row, "Taken");
+        } else if (takenMap[key]) {
+          applyRowTakenUI(row, takenMap[key]);
         }
       });
     }
@@ -365,18 +387,27 @@
 
     function markMedicineStatus(status) {
       if (!currentAlert) return;
-      const { medName, key, rowEl } = currentAlert;
+      const { medName, medTime, key, rowEl } = currentAlert;
       stopAlarmSound();
 
+      const dateKey = getDateKey(new Date());
       const takenMap = loadTakenMap();
+
       if (status === "Taken") {
         takenMap[key] = "Taken";
         saveTakenMap(takenMap);
 
         if (rowEl) {
-          const badge = rowEl.querySelector(".status-badge");
-          if (badge) badge.textContent = "[Taken]";
+          rowEl.dataset.takenDate = dateKey;
+          applyRowTakenUI(rowEl, "Taken");
         }
+
+        fetch("/taken", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: medName, time: medTime })
+        }).catch(() => {});
+
         document.getElementById("activeAlertBox").style.display = "none";
         currentAlert = null;
       } else {
@@ -384,47 +415,6 @@
         saveTakenMap(takenMap);
         snoozeUntil[key] = Date.now() + 5 * 60 * 1000;
 
-        if (rowEl) {
-          const badge = rowEl.querySelector(".status-badge");
-          if (badge) badge.textContent = "[Not Taken]";
-        }
+        if (rowEl) applyRowTakenUI(rowEl, "Not Taken");
         document.getElementById("alertMessage").textContent =
-          `${medName} marked as Not Taken. Sound will repeat after 5 minutes.`;
-      }
-    }
-
-    function checkReminders() {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      const currentTime = `${hh}:${mm}`;
-      const dateKey = getDateKey(now);
-      const takenMap = loadTakenMap();
-
-      const rows = document.querySelectorAll("#medicineList .med-row");
-      rows.forEach((row) => {
-        const medName = (row.dataset.name || "").trim();
-        const medTime = (row.dataset.time || "").trim();
-        const mealTiming = (row.dataset.meal || "After Food").trim();
-        if (!medName || !medTime) return;
-
-        const key = buildMedKey(medName, medTime, mealTiming, dateKey);
-        if (takenMap[key] === "Taken") return;
-        if (snoozeUntil[key] && Date.now() < snoozeUntil[key]) return;
-
-        if (medTime <= currentTime) {
-          triggerAlert(medName, medTime, mealTiming, key, row);
-        }
-      });
-    }
-
-    document.addEventListener("pointerdown", unlockAlertsSilently, { once: true });
-    setInterval(checkReminders, 10000);
-    window.addEventListener("load", () => {
-      syncBadgesFromStorage();
-      checkReminders();
-    });
-  </script>
-</body>
-</html>
 
