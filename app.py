@@ -62,6 +62,16 @@ def subscribe():
     return jsonify({"status": "subscribed"}), 201
 
 
+def _normalize_vapid_private_key(raw_key):
+    cleaned = (raw_key or "").strip().strip('"').strip("'")
+    cleaned = cleaned.replace("\\n", "\n").strip()
+    if not cleaned:
+        return ""
+    if cleaned.startswith("-----BEGIN"):
+        return cleaned
+    return {"private_key": cleaned}
+
+
 def send_push_to_all(title, body, url="/dashboard"):
     if not webpush or not VAPID_PRIVATE_KEY:
         raise RuntimeError("pywebpush missing or VAPID_PRIVATE_KEY not set")
@@ -70,6 +80,7 @@ def send_push_to_all(title, body, url="/dashboard"):
     vapid_claims = {
         "sub": VAPID_CLAIM_EMAIL if VAPID_CLAIM_EMAIL.startswith("mailto:") else f"mailto:{VAPID_CLAIM_EMAIL}"
     }
+    private_key = _normalize_vapid_private_key(VAPID_PRIVATE_KEY)
 
     remaining = []
     errors = []
@@ -78,7 +89,7 @@ def send_push_to_all(title, body, url="/dashboard"):
             webpush(
                 subscription_info=sub,
                 data=payload,
-                vapid_private_key=VAPID_PRIVATE_KEY,
+                vapid_private_key=private_key,
                 vapid_claims=vapid_claims,
             )
             remaining.append(sub)
@@ -114,3 +125,4 @@ def test_push():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+
