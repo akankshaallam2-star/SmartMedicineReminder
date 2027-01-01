@@ -13,21 +13,17 @@
       font-family: "Segoe UI", Arial, sans-serif;
       background: linear-gradient(135deg, #e0f2fe 0%, #f3e8ff 50%, #fce7f3 100%);
       color: #0f172a;
-      padding: 32px 16px;
+      padding: 24px 14px;
     }
 
-    .container {
-      max-width: 760px;
-      margin: 0 auto;
-    }
+    .container { max-width: 760px; margin: 0 auto; }
 
     .card {
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.96);
       border-radius: 18px;
-      padding: 22px 24px;
+      padding: 20px 22px;
       box-shadow: 0 12px 30px rgba(30, 41, 59, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     .top-bar {
@@ -35,169 +31,92 @@
       justify-content: space-between;
       align-items: center;
       background: linear-gradient(120deg, #2563eb, #7c3aed);
-      color: #ffffff;
+      color: #fff;
       border-radius: 18px;
-      padding: 20px 24px;
-      box-shadow: 0 12px 28px rgba(79, 70, 229, 0.25);
-      margin-bottom: 18px;
+      padding: 18px 22px;
+      margin-bottom: 16px;
     }
 
-    .top-bar h2 {
-      margin: 0;
-      font-size: 26px;
-    }
+    .top-bar h2 { margin: 0; font-size: 24px; }
 
     .logout-btn {
       text-decoration: none;
-      color: #ffffff;
+      color: #fff;
       background: rgba(255, 255, 255, 0.22);
-      padding: 9px 16px;
+      padding: 8px 14px;
       border-radius: 999px;
       font-weight: 600;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-    }
-
-    h3 {
-      margin: 0 0 14px;
-      font-size: 18px;
-      color: #1e293b;
     }
 
     .alert-box {
       display: none;
-      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      background: #fff7ed;
       border: 2px solid #f97316;
       border-left: 8px solid #ea580c;
       border-radius: 16px;
-      padding: 18px 20px;
-      margin-bottom: 18px;
-      box-shadow: 0 12px 26px rgba(234, 88, 12, 0.2);
+      padding: 16px 18px;
+      margin-bottom: 16px;
     }
 
-    .alert-title {
-      font-size: 17px;
-      color: #9a3412;
-      display: block;
-    }
+    .alert-title { font-size: 16px; color: #9a3412; display: block; }
+    .alert-msg { margin: 8px 0 12px; color: #431407; font-size: 14px; }
 
-    .alert-msg {
-      margin: 8px 0 14px;
-      color: #431407;
-      font-size: 15px;
-    }
-
-    .add-form {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .add-form input,
-    .add-form select {
-      padding: 11px 14px;
+    .add-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .add-form input, .add-form select {
+      padding: 10px 12px;
       border: 1.5px solid #cbd5e1;
       border-radius: 12px;
       font-size: 14px;
       background: #f8fafc;
-      color: #0f172a;
-      outline: none;
     }
-
-    .add-form input[type="text"] {
-      flex: 1 1 200px;
-    }
+    .add-form input[type="text"] { flex: 1 1 180px; }
 
     button {
       border: none;
       border-radius: 12px;
-      padding: 10px 16px;
+      padding: 10px 15px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
     }
 
-    .btn-add {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #ffffff;
-    }
-
-    .btn-taken {
-      background: linear-gradient(135deg, #16a34a, #15803d);
-      color: #ffffff;
-      margin-right: 8px;
-    }
-
-    .btn-not-taken {
-      background: linear-gradient(135deg, #ef4444, #dc2626);
-      color: #ffffff;
-    }
+    .btn-add { background: #059669; color: #fff; }
+    .btn-taken { background: #16a34a; color: #fff; margin-right: 8px; }
+    .btn-not-taken { background: #dc2626; color: #fff; }
 
     .med-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      padding: 14px 16px;
+      gap: 10px;
+      padding: 13px 15px;
       border-radius: 14px;
-      background: linear-gradient(90deg, #f8fafc 0%, #eff6ff 100%);
+      background: #f8fafc;
       border: 1px solid #dbeafe;
       margin-bottom: 10px;
     }
 
-    .med-row.is-taken {
-      opacity: 0.72;
-      background: linear-gradient(90deg, #ecfdf5 0%, #dcfce7 100%);
-      border-color: #86efac;
-    }
-
-    .med-row:last-child {
-      margin-bottom: 0;
-    }
+    .med-row.is-taken { opacity: 0.7; background: #dcfce7; border-color: #86efac; }
 
     .meal-tag {
-      display: inline-block;
       font-size: 12px;
-      font-weight: 600;
-      padding: 3px 10px;
+      padding: 2px 9px;
       border-radius: 999px;
-      margin-left: 8px;
+      margin-left: 6px;
+      font-weight: 600;
     }
-
-    .meal-before {
-      background: #fef3c7;
-      color: #92400e;
-      border: 1px solid #fcd34d;
-    }
-
-    .meal-after {
-      background: #dcfce7;
-      color: #166534;
-      border: 1px solid #86efac;
-    }
-
-    .status-badge {
-      margin-left: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #15803d;
-    }
+    .meal-before { background: #fef3c7; color: #92400e; }
+    .meal-after { background: #dcfce7; color: #166534; }
+    .status-badge { margin-left: 6px; font-size: 12px; font-weight: 700; color: #15803d; }
 
     .delete-link {
       text-decoration: none;
       background: #fee2e2;
       color: #b91c1c;
-      padding: 7px 12px;
+      padding: 6px 11px;
       border-radius: 10px;
       font-size: 13px;
       font-weight: 600;
-      border: 1px solid #fecaca;
-    }
-
-    .empty-state {
-      color: #64748b;
-      margin: 0;
-      padding: 12px 0;
     }
   </style>
 </head>
@@ -248,77 +167,68 @@
             </div>
           {% endfor %}
         {% else %}
-          <p class="empty-state">No medicines added yet.</p>
+          <p>No medicines added yet.</p>
         {% endif %}
       </div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = "medicine_taken_status_v1";
+    const STORAGE_KEY = "medicine_taken_v2";
     let audioCtx = null;
     let alarmInterval = null;
     let currentAlert = null;
     const snoozeUntil = {};
+    const triggeredToday = {};
+
+    function getDateKey(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function normalizeTime(t) {
+      const parts = (t || "").trim().split(":");
+      if (parts.length < 2) return "";
+      return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}`;
+    }
+
+    function buildKey(name, time, dateKey) {
+      return `${name.trim().toLowerCase()}|${normalizeTime(time)}|${dateKey}`;
+    }
 
     function loadTakenMap() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      } catch (e) {
-        return {};
-      }
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+      catch (e) { return {}; }
     }
 
     function saveTakenMap(map) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-      } catch (e) {}
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); }
+      catch (e) {}
     }
 
-    function getDateKey(dateObj) {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-      const d = String(dateObj.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
-    }
-
-    function buildMedKey(medName, medTime, mealTiming, dateKey) {
-      return [
-        medName.trim().toLowerCase(),
-        medTime.trim(),
-        (mealTiming || "After Food").trim().toLowerCase(),
-        dateKey
-      ].join("|");
-    }
-
-    function ensureAudioContext() {
+    async function ensureAudioUnlocked() {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!audioCtx) audioCtx = new AudioContext();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-    }
-
-    function unlockAlertsSilently() {
-      ensureAudioContext();
-      if ("Notification" in window && Notification.permission === "default") {
-        Notification.requestPermission();
+      if (audioCtx.state === "suspended") {
+        try { await audioCtx.resume(); } catch (e) {}
       }
     }
 
-    function playBeepOnce() {
-      if (!audioCtx) return;
+    async function playBeepOnce() {
+      await ensureAudioUnlocked();
+      if (!audioCtx || audioCtx.state !== "running") return;
+
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start();
       osc.stop(audioCtx.currentTime + 0.45);
     }
 
-    function playAlarmSound() {
-      ensureAudioContext();
+    function startAlarmSound() {
       stopAlarmSound();
       playBeepOnce();
       alarmInterval = setInterval(playBeepOnce, 1800);
@@ -331,81 +241,69 @@
       }
     }
 
-    function showBrowserNotification(title, body) {
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification(title, { body });
-      }
+    function applyRowUI(row, status) {
+      if (!row) return;
+      const badge = row.querySelector(".status-badge");
+      if (badge) badge.textContent = status ? `[${status}]` : "";
+      row.classList.toggle("is-taken", status === "Taken");
     }
 
-    function applyRowTakenUI(rowEl, status) {
-      if (!rowEl) return;
-      const badge = rowEl.querySelector(".status-badge");
-      if (badge) badge.textContent = `[${status}]`;
-      if (status === "Taken") {
-        rowEl.classList.add("is-taken");
-      } else {
-        rowEl.classList.remove("is-taken");
-      }
+    function isTakenToday(row, key, dateKey, takenMap) {
+      const serverTaken = (row.dataset.takenDate || "").trim() === dateKey;
+      return serverTaken || takenMap[key] === "Taken";
     }
 
-    function syncBadgesFromStorage() {
+    function syncRows() {
+      const dateKey = getDateKey();
       const takenMap = loadTakenMap();
-      const dateKey = getDateKey(new Date());
-      const rows = document.querySelectorAll("#medicineList .med-row");
 
-      rows.forEach((row) => {
-        const medName = (row.dataset.name || "").trim();
-        const medTime = (row.dataset.time || "").trim();
-        const mealTiming = (row.dataset.meal || "After Food").trim();
-        if (!medName || !medTime) return;
+      document.querySelectorAll("#medicineList .med-row").forEach((row) => {
+        const name = (row.dataset.name || "").trim();
+        const time = normalizeTime(row.dataset.time || "");
+        if (!name || !time) return;
 
-        const key = buildMedKey(medName, medTime, mealTiming, dateKey);
-        const serverTakenToday = (row.dataset.takenDate || "").trim() === dateKey;
-
-        if (serverTakenToday) {
+        const key = buildKey(name, time, dateKey);
+        if (isTakenToday(row, key, dateKey, takenMap)) {
           takenMap[key] = "Taken";
-          saveTakenMap(takenMap);
-          applyRowTakenUI(row, "Taken");
-        } else if (takenMap[key]) {
-          applyRowTakenUI(row, takenMap[key]);
+          applyRowUI(row, "Taken");
+        } else if (takenMap[key] === "Not Taken") {
+          applyRowUI(row, "Not Taken");
         }
       });
+      saveTakenMap(takenMap);
     }
 
-    function triggerAlert(medName, medTime, mealTiming, key, rowEl) {
+    function triggerAlert(name, time, meal, key, row) {
       if (currentAlert && currentAlert.key === key && alarmInterval) return;
-      currentAlert = { medName, medTime, mealTiming, key, rowEl };
+      triggeredToday[key] = true;
+      currentAlert = { name, time, meal, key, row };
 
-      document.getElementById("alertTitle").textContent = `Reminder: ${medName} (${medTime} - ${mealTiming})`;
+      document.getElementById("alertTitle").textContent = `Reminder: ${name} (${time} - ${meal})`;
       document.getElementById("alertMessage").textContent =
-        `Take ${medName} (${mealTiming}). Did you take it? Click 'Taken' to stop the sound.`;
+        `Take ${name} (${meal}). Click 'Taken' to stop the sound.`;
       document.getElementById("activeAlertBox").style.display = "block";
-
-      playAlarmSound();
-      showBrowserNotification("Medicine Reminder", `Time to take ${medName} (${medTime}, ${mealTiming})`);
+      startAlarmSound();
     }
 
     function markMedicineStatus(status) {
       if (!currentAlert) return;
-      const { medName, medTime, key, rowEl } = currentAlert;
+      const { name, time, key, row } = currentAlert;
       stopAlarmSound();
 
-      const dateKey = getDateKey(new Date());
+      const dateKey = getDateKey();
       const takenMap = loadTakenMap();
 
       if (status === "Taken") {
         takenMap[key] = "Taken";
         saveTakenMap(takenMap);
-
-        if (rowEl) {
-          rowEl.dataset.takenDate = dateKey;
-          applyRowTakenUI(rowEl, "Taken");
+        if (row) {
+          row.dataset.takenDate = dateKey;
+          applyRowUI(row, "Taken");
         }
-
         fetch("/taken", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: medName, time: medTime })
+          body: JSON.stringify({ name, time })
         }).catch(() => {});
 
         document.getElementById("activeAlertBox").style.display = "none";
@@ -414,7 +312,42 @@
         takenMap[key] = "Not Taken";
         saveTakenMap(takenMap);
         snoozeUntil[key] = Date.now() + 5 * 60 * 1000;
-
-        if (rowEl) applyRowTakenUI(rowEl, "Not Taken");
+        applyRowUI(row, "Not Taken");
         document.getElementById("alertMessage").textContent =
+          `${name} marked as Not Taken. Sound will repeat after 5 minutes.`;
+      }
+    }
+
+    function checkReminders() {
+      const now = new Date();
+      const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const dateKey = getDateKey(now);
+      const takenMap = loadTakenMap();
+
+      document.querySelectorAll("#medicineList .med-row").forEach((row) => {
+        const name = (row.dataset.name || "").trim();
+        const time = normalizeTime(row.dataset.time || "");
+        const meal = (row.dataset.meal || "After Food").trim();
+        if (!name || !time) return;
+
+        const key = buildKey(name, time, dateKey);
+        if (isTakenToday(row, key, dateKey, takenMap)) return;
+        if (snoozeUntil[key] && Date.now() < snoozeUntil[key]) return;
+
+        // అదే నిమిషంలో లేదా ఆలస్యంగా (అదే రోజు) ట్రిగ్గర్ అయితే, ఒకసారి మాత్రమే మోగుతుంది
+        if (time === currentTime || (time < currentTime && !triggeredToday[key])) {
+          triggerAlert(name, time, meal, key, row);
+        }
+      });
+    }
+
+    document.addEventListener("pointerdown", () => { ensureAudioUnlocked(); }, { passive: true });
+    window.addEventListener("load", () => {
+      syncRows();
+      checkReminders();
+    });
+    setInterval(checkReminders, 5000);
+  </script>
+</body>
+</html>
 
