@@ -1,3 +1,4 @@
+from datetime import date
 import json
 import os
 from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
@@ -26,28 +27,19 @@ def index():
 
 @app.route("/dashboard")
 def dashboard():
-    return render_template("dashboard.html")
+    return render_template("dashboard.html", today=date.today().isoformat())
 
 
 @app.route("/service-worker.js")
 def service_worker():
-    return send_from_directory(".", "service-worker.js", mimetype="application/javascript")
+    response = send_from_directory("static", "service-worker.js", mimetype="application/javascript")
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
 
 
 @app.route("/manifest.json")
 def manifest():
-    return jsonify(
-        {
-            "name": "Smart Medicine Reminder",
-            "short_name": "MedReminder",
-            "start_url": "/dashboard",
-            "scope": "/",
-            "display": "standalone",
-            "background_color": "#ffffff",
-            "theme_color": "#0d6efd",
-            "icons": [],
-        }
-    )
+    return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
 
 
 @app.route("/vapid-public-key")
