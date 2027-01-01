@@ -1,6 +1,7 @@
 from datetime import date
 import json
 import os
+import tempfile
 from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
 
 try:
@@ -62,14 +63,18 @@ def subscribe():
     return jsonify({"status": "subscribed"}), 201
 
 
-def _normalize_vapid_private_key(raw_key):
+def _write_temp_vapid_pem(raw_key):
     cleaned = (raw_key or "").strip().strip('"').strip("'")
     cleaned = cleaned.replace("\\n", "\n").strip()
     if not cleaned:
-        return ""
-    if cleaned.startswith("-----BEGIN"):
-        return cleaned
-    return {"private_key": cleaned}
+        raise ValueError("VAPID_PRIVATE_KEY is empty")
+    if not cleaned.startswith("-----BEGIN"):
+        raise ValueError("VAPID_PRIVATE_KEY must be PEM format (-----BEGIN PRIVATE KEY-----)")
+
+    tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".pem", delete=False, encoding="utf-8")
+    tmp.write(cleaned + "\n")
+    tmp.close()
+    return tmp.name
 
 
 def send_push_to_all(title, body, url="/dashboard"):
@@ -80,27 +85,34 @@ def send_push_to_all(title, body, url="/dashboard"):
     vapid_claims = {
         "sub": VAPID_CLAIM_EMAIL if VAPID_CLAIM_EMAIL.startswith("mailto:") else f"mailto:{VAPID_CLAIM_EMAIL}"
     }
-    private_key = _normalize_vapid_private_key(VAPID_PRIVATE_KEY)
+    pem_path = _write_temp_vapid_pem(VAPID_PRIVATE_KEY)
 
     remaining = []
     errors = []
-    for sub in SUBSCRIPTIONS:
-        try:
-            webpush(
-                subscription_info=sub,
-                data=payload,
-                vapid_private_key=private_key,
-                vapid_claims=vapid_claims,
-            )
-            remaining.append(sub)
-        except WebPushException as exc:
-            status = getattr(getattr(exc, "response", None), "status_code", None)
-            errors.append(f"WebPushException({status}): {exc}")
-            if status not in (404, 410):
+    try:
+        for sub in SUBSCRIPTIONS:
+            try:
+                webpush(
+                    subscription_info=sub,
+                    data=payload,
+                    vapid_private_key=pem_path,
+                    vapid_claims=vapid_claims,
+                )
                 remaining.append(sub)
-        except Exception as exc:
-            errors.append(f"{type(exc).__name__}: {exc}")
-            remaining.append(sub)
+            except WebPushException as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                errors.append(f"WebPushException({status}): {exc}")
+                if status not in (404, 410):
+                    remaining.append(sub)
+            except Exception as exc:
+                errors.append(f"{type(exc).__name__}: {exc}")
+                remaining.append(sub)
+    finally:
+        try:
+            os.remove(pem_path)
+        except OSError:
+            pass
+
     SUBSCRIPTIONS[:] = remaining
     if errors and not remaining:
         raise RuntimeError(" | ".join(errors))
