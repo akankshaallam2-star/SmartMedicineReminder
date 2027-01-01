@@ -18,6 +18,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "change-this-secret")
 
 VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+VAPID_PRIVATE_KEY_FILE = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip()
 VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
 
 # గమనిక: ప్రొడక్షన్‌లో దీన్ని మీ DB / SQLite / Postgres టేబుల్‌లో సేవ్ చేయండి
@@ -66,10 +67,28 @@ def subscribe():
     return jsonify({"status": "subscribed"}), 201
 
 
-def _write_temp_vapid_pem(raw_key):
+def _resolve_vapid_private_key():
+    # 1) Render Secret File ఉంటే అదే వాడండి (డిలీట్ చేయకూడదు)
+    secret_path = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip() or VAPID_PRIVATE_KEY_FILE
+    if secret_path and os.path.exists(secret_path):
+        with open(secret_path, "rb") as f:
+            pem_bytes = f.read()
+        key = load_pem_private_key(pem_bytes, password=None)
+        clean_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
+        tmp.write(clean_pem)
+        tmp.close()
+        return tmp.name, True
+
+    # 2) Fallback: Environment లోని VAPID_PRIVATE_KEY
+    raw_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip() or VAPID_PRIVATE_KEY
     cleaned = (raw_key or "").strip().strip('"').strip("'")
     if not cleaned:
-        raise ValueError("VAPID_PRIVATE_KEY is empty")
+        raise ValueError("VAPID_PRIVATE_KEY_FILE or VAPID_PRIVATE_KEY is missing")
 
     text = cleaned.replace("\\r", "").replace("\\n", "\n").replace("\r", "").strip()
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
@@ -86,7 +105,6 @@ def _write_temp_vapid_pem(raw_key):
         key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
     except Exception as exc:
         body_str = "".join(lines[1:-1]) if len(lines) >= 3 else ""
-        # Base64URL raw 32-byte key fallback (ఒకవేళ PEM కాకుండా raw key ఇస్తే)
         if not body_str and len(lines) == 1:
             padded = lines[0] + "=" * (-len(lines[0]) % 4)
             try:
@@ -109,22 +127,21 @@ def _write_temp_vapid_pem(raw_key):
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=serialization.NoEncryption(),
     )
-
     tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
     tmp.write(clean_pem)
     tmp.close()
-    return tmp.name
+    return tmp.name, True
 
 
 def send_push_to_all(title, body, url="/dashboard"):
-    if not webpush or not VAPID_PRIVATE_KEY:
-        raise RuntimeError("pywebpush missing or VAPID_PRIVATE_KEY not set")
+    if not webpush:
+        raise RuntimeError("pywebpush missing")
 
     payload = json.dumps({"title": title, "body": body, "url": url})
     vapid_claims = {
         "sub": VAPID_CLAIM_EMAIL if VAPID_CLAIM_EMAIL.startswith("mailto:") else f"mailto:{VAPID_CLAIM_EMAIL}"
     }
-    pem_path = _write_temp_vapid_pem(VAPID_PRIVATE_KEY)
+    pem_path, is_temp = _resolve_vapid_private_key()
 
     remaining = []
     errors = []
@@ -147,10 +164,11 @@ def send_push_to_all(title, body, url="/dashboard"):
                 errors.append(f"{type(exc).__name__}: {exc}")
                 remaining.append(sub)
     finally:
-        try:
-            os.remove(pem_path)
-        except OSError:
-            pass
+        if is_temp:
+            try:
+                os.remove(pem_path)
+            except OSError:
+                pass
 
     SUBSCRIPTIONS[:] = remaining
     if errors and not remaining:
