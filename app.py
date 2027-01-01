@@ -64,7 +64,7 @@ def subscribe():
 
 def send_push_to_all(title, body, url="/dashboard"):
     if not webpush or not VAPID_PRIVATE_KEY:
-        return
+        raise RuntimeError("pywebpush missing or VAPID_PRIVATE_KEY not set")
 
     payload = json.dumps({"title": title, "body": body, "url": url})
     vapid_claims = {
@@ -72,6 +72,7 @@ def send_push_to_all(title, body, url="/dashboard"):
     }
 
     remaining = []
+    errors = []
     for sub in SUBSCRIPTIONS:
         try:
             webpush(
@@ -83,9 +84,16 @@ def send_push_to_all(title, body, url="/dashboard"):
             remaining.append(sub)
         except WebPushException as exc:
             status = getattr(getattr(exc, "response", None), "status_code", None)
+            errors.append(f"WebPushException({status}): {exc}")
             if status not in (404, 410):
                 remaining.append(sub)
+        except Exception as exc:
+            errors.append(f"{type(exc).__name__}: {exc}")
+            remaining.append(sub)
     SUBSCRIPTIONS[:] = remaining
+    if errors and not remaining:
+        raise RuntimeError(" | ".join(errors))
+    return errors
 
 
 # టెస్ట్ పూర్తయ్యాక భద్రత కోసం ఈ రూట్‌ను తొలగించండి
@@ -93,12 +101,15 @@ def send_push_to_all(title, body, url="/dashboard"):
 def test_push():
     if not SUBSCRIPTIONS:
         return jsonify({"error": "No subscriptions found. Click Enable Notifications first."}), 400
-    send_push_to_all(
-        title="Medicine Reminder",
-        body="మీ మెడిసిన్ వేసుకునే సమయం అయింది!",
-        url="/dashboard",
-    )
-    return jsonify({"status": "sent", "subscribers": len(SUBSCRIPTIONS)})
+    try:
+        errors = send_push_to_all(
+            title="Medicine Reminder",
+            body="మీ మెడిసిన్ వేసుకునే సమయం అయింది!",
+            url="/dashboard",
+        )
+        return jsonify({"status": "sent", "subscribers": len(SUBSCRIPTIONS), "errors": errors})
+    except Exception as exc:
+        return jsonify({"error": f"{type(exc).__name__}: {exc}"}), 500
 
 
 if __name__ == "__main__":
