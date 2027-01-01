@@ -1,356 +1,117 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard - Medicine Reminder</title>
-  <link rel="manifest" href="/static/manifest.json">
-  <meta name="theme-color" content="#4f46e5">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medicine Dashboard</title>
+  <link rel="manifest" href="/manifest.json" />
   <style>
-    * { box-sizing: border-box; }
-
     body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: "Segoe UI", Arial, sans-serif;
-      background: linear-gradient(135deg, #e0f2fe 0%, #f3e8ff 50%, #fce7f3 100%);
-      color: #0f172a;
-      padding: 24px 14px;
+      font-family: Arial, sans-serif;
+      max-width: 720px;
+      margin: 24px auto;
+      padding: 0 16px;
     }
-
-    .container { max-width: 760px; margin: 0 auto; }
-
-    .card {
-      background: rgba(255, 255, 255, 0.96);
-      border-radius: 18px;
-      padding: 20px 22px;
-      box-shadow: 0 12px 30px rgba(30, 41, 59, 0.12);
-      margin-bottom: 16px;
-    }
-
-    .top-bar {
+    .toolbar {
       display: flex;
-      justify-content: space-between;
+      gap: 12px;
       align-items: center;
-      background: linear-gradient(120deg, #2563eb, #7c3aed);
-      color: #fff;
-      border-radius: 18px;
-      padding: 18px 22px;
+      flex-wrap: wrap;
       margin-bottom: 16px;
     }
-
-    .top-bar h2 { margin: 0; font-size: 24px; }
-
-    .logout-btn {
-      text-decoration: none;
-      color: #fff;
-      background: rgba(255, 255, 255, 0.22);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-
-    .alert-box {
-      display: none;
-      background: #fff7ed;
-      border: 2px solid #f97316;
-      border-left: 8px solid #ea580c;
-      border-radius: 16px;
-      padding: 16px 18px;
-      margin-bottom: 16px;
-    }
-
-    .alert-title { font-size: 16px; color: #9a3412; display: block; }
-    .alert-msg { margin: 8px 0 12px; color: #431407; font-size: 14px; }
-
-    .add-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .add-form input, .add-form select {
-      padding: 10px 12px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 12px;
-      font-size: 14px;
-      background: #f8fafc;
-    }
-    .add-form input[type="text"] { flex: 1 1 180px; }
-
     button {
-      border: none;
-      border-radius: 12px;
-      padding: 10px 15px;
-      font-size: 14px;
-      font-weight: 600;
+      padding: 10px 16px;
       cursor: pointer;
     }
-
-    .btn-add { background: #059669; color: #fff; }
-    .btn-taken { background: #16a34a; color: #fff; margin-right: 8px; }
-    .btn-not-taken { background: #dc2626; color: #fff; }
-
-    .med-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 13px 15px;
-      border-radius: 14px;
-      background: #f8fafc;
-      border: 1px solid #dbeafe;
-      margin-bottom: 10px;
-    }
-
-    .med-row.is-taken { opacity: 0.7; background: #dcfce7; border-color: #86efac; }
-
-    .meal-tag {
-      font-size: 12px;
-      padding: 2px 9px;
-      border-radius: 999px;
-      margin-left: 6px;
-      font-weight: 600;
-    }
-    .meal-before { background: #fef3c7; color: #92400e; }
-    .meal-after { background: #dcfce7; color: #166534; }
-    .status-badge { margin-left: 6px; font-size: 12px; font-weight: 700; color: #15803d; }
-
-    .delete-link {
-      text-decoration: none;
-      background: #fee2e2;
-      color: #b91c1c;
-      padding: 6px 11px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
+    #push-status {
+      margin: 0;
+      font-size: 14px;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="top-bar">
-      <h2>Hi, 👋</h2>
-      <a href="/" class="logout-btn">Logout</a>
-    </div>
+  <h1>Smart Medicine Reminder</h1>
+  <p>Date: {{ today }}</p>
 
-    <div id="activeAlertBox" class="alert-box">
-      <strong id="alertTitle" class="alert-title">Reminder</strong>
-      <p id="alertMessage" class="alert-msg"></p>
-      <button type="button" class="btn-taken" onclick="markMedicineStatus('Taken')">Taken (Stop Sound)</button>
-      <button type="button" class="btn-not-taken" onclick="markMedicineStatus('Not Taken')">Not Taken (Snooze 5m)</button>
-    </div>
-
-    <div class="card">
-      <h3>Add Medicine</h3>
-      <form action="/add" method="POST" class="add-form">
-        <input type="text" name="name" placeholder="Medicine name" required>
-        <input type="time" name="time" required>
-        <select name="meal_timing" required>
-          <option value="Before Food">Before Food</option>
-          <option value="After Food" selected>After Food</option>
-        </select>
-        <button type="submit" class="btn-add">Add</button>
-      </form>
-    </div>
-
-    <div class="card">
-      <h3>Your Medicines</h3>
-      <div id="medicineList">
-        {% if medicines %}
-          {% for med in medicines %}
-            {% set timing = med.meal_timing if med.meal_timing else "After Food" %}
-            <div class="med-row"
-                 data-name="{{ med.name }}"
-                 data-time="{{ med.time }}"
-                 data-meal="{{ timing }}"
-                 data-taken-date="{{ med.taken_date or '' }}">
-              <div>
-                <strong>{{ med.name }}</strong> — Time: {{ med.time }}
-                <span class="meal-tag {{ 'meal-before' if timing == 'Before Food' else 'meal-after' }}">{{ timing }}</span>
-                <span class="status-badge"></span>
-              </div>
-              <a href="/delete/{{ loop.index0 }}" class="delete-link">Delete</a>
-            </div>
-          {% endfor %}
-        {% else %}
-          <p>No medicines added yet.</p>
-        {% endif %}
-      </div>
-    </div>
+  <div class="toolbar">
+    <a href="/add">Add Medicine</a>
+    <button id="enable-push-btn" type="button" onclick="enableNotifications()">
+      Enable Notifications
+    </button>
+    <p id="push-status"></p>
   </div>
 
+  <ul>
+    {% for med in medicines %}
+      <li>{{ med.name }}</li>
+    {% else %}
+      <li>No medicines added yet.</li>
+    {% endfor %}
+  </ul>
+
   <script>
-    const STORAGE_KEY = "medicine_taken_v2";
-    let audioCtx = null;
-    let alarmInterval = null;
-    let currentAlert = null;
-    const snoozeUntil = {};
-    const triggeredToday = {};
-
-    function getDateKey(d = new Date()) {
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = window.atob(base64);
+      return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
     }
 
-    function normalizeTime(t) {
-      const parts = (t || "").trim().split(":");
-      if (parts.length < 2) return "";
-      return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}`;
-    }
-
-    function buildKey(name, time, dateKey) {
-      return `${name.trim().toLowerCase()}|${normalizeTime(time)}|${dateKey}`;
-    }
-
-    function loadTakenMap() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
-      catch (e) { return {}; }
-    }
-
-    function saveTakenMap(map) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); }
-      catch (e) {}
-    }
-
-    async function ensureAudioUnlocked() {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx) audioCtx = new AudioContext();
-      if (audioCtx.state === "suspended") {
-        try { await audioCtx.resume(); } catch (e) {}
+    async function registerServiceWorker() {
+      if (!("serviceWorker" in navigator)) return null;
+      try {
+        // మీ Service Worker ఫైల్ static/sw.js లో ఉంటే "/static/sw.js" అని మార్చండి
+        return await navigator.serviceWorker.register("/sw.js");
+      } catch (err) {
+        console.error("SW register failed:", err);
+        return null;
       }
     }
 
-    async function playBeepOnce() {
-      await ensureAudioUnlocked();
-      if (!audioCtx || audioCtx.state !== "running") return;
-
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.45);
-    }
-
-    function startAlarmSound() {
-      stopAlarmSound();
-      playBeepOnce();
-      alarmInterval = setInterval(playBeepOnce, 1800);
-    }
-
-    function stopAlarmSound() {
-      if (alarmInterval) {
-        clearInterval(alarmInterval);
-        alarmInterval = null;
+    async function enableNotifications() {
+      const statusEl = document.getElementById("push-status");
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        statusEl.textContent = "ఈ బ్రౌజర్‌లో Push Notifications సపోర్ట్ లేదు.";
+        return;
       }
-    }
 
-    function applyRowUI(row, status) {
-      if (!row) return;
-      const badge = row.querySelector(".status-badge");
-      if (badge) badge.textContent = status ? `[${status}]` : "";
-      row.classList.toggle("is-taken", status === "Taken");
-    }
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        statusEl.textContent = "నోటిఫికేషన్ పర్మిషన్ ఇవ్వలేదు.";
+        return;
+      }
 
-    function isTakenToday(row, key, dateKey, takenMap) {
-      const serverTaken = (row.dataset.takenDate || "").trim() === dateKey;
-      return serverTaken || takenMap[key] === "Taken";
-    }
+      await registerServiceWorker();
+      const reg = await navigator.serviceWorker.ready;
 
-    function syncRows() {
-      const dateKey = getDateKey();
-      const takenMap = loadTakenMap();
+      const keyRes = await fetch("/vapid-public-key");
+      const { publicKey } = await keyRes.json();
+      if (!publicKey) {
+        statusEl.textContent = "VAPID Public Key దొరకలేదు.";
+        return;
+      }
 
-      document.querySelectorAll("#medicineList .med-row").forEach((row) => {
-        const name = (row.dataset.name || "").trim();
-        const time = normalizeTime(row.dataset.time || "");
-        if (!name || !time) return;
-
-        const key = buildKey(name, time, dateKey);
-        if (isTakenToday(row, key, dateKey, takenMap)) {
-          takenMap[key] = "Taken";
-          applyRowUI(row, "Taken");
-        } else if (takenMap[key] === "Not Taken") {
-          applyRowUI(row, "Not Taken");
-        }
+      const subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
-      saveTakenMap(takenMap);
-    }
 
-    function triggerAlert(name, time, meal, key, row) {
-      if (currentAlert && currentAlert.key === key && alarmInterval) return;
-      triggeredToday[key] = true;
-      currentAlert = { name, time, meal, key, row };
+      const subRes = await fetch("/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subscription),
+      });
 
-      document.getElementById("alertTitle").textContent = `Reminder: ${name} (${time} - ${meal})`;
-      document.getElementById("alertMessage").textContent =
-        `Take ${name} (${meal}). Click 'Taken' to stop the sound.`;
-      document.getElementById("activeAlertBox").style.display = "block";
-      startAlarmSound();
-    }
-
-    function markMedicineStatus(status) {
-      if (!currentAlert) return;
-      const { name, time, key, row } = currentAlert;
-      stopAlarmSound();
-
-      const dateKey = getDateKey();
-      const takenMap = loadTakenMap();
-
-      if (status === "Taken") {
-        takenMap[key] = "Taken";
-        saveTakenMap(takenMap);
-        if (row) {
-          row.dataset.takenDate = dateKey;
-          applyRowUI(row, "Taken");
-        }
-        fetch("/taken", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, time })
-        }).catch(() => {});
-
-        document.getElementById("activeAlertBox").style.display = "none";
-        currentAlert = null;
+      if (subRes.ok) {
+        statusEl.textContent = "నోటిఫికేషన్లు యాక్టివ్ అయ్యాయి!";
       } else {
-        takenMap[key] = "Not Taken";
-        saveTakenMap(takenMap);
-        snoozeUntil[key] = Date.now() + 5 * 60 * 1000;
-        applyRowUI(row, "Not Taken");
-        document.getElementById("alertMessage").textContent =
-          `${name} marked as Not Taken. Sound will repeat after 5 minutes.`;
+        statusEl.textContent = "సబ్‌స్క్రిప్షన్ సేవ్ చేయడంలో సమస్య వచ్చింది.";
       }
     }
 
-    function checkReminders() {
-      const now = new Date();
-      const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      const dateKey = getDateKey(now);
-      const takenMap = loadTakenMap();
-
-      document.querySelectorAll("#medicineList .med-row").forEach((row) => {
-        const name = (row.dataset.name || "").trim();
-        const time = normalizeTime(row.dataset.time || "");
-        const meal = (row.dataset.meal || "After Food").trim();
-        if (!name || !time) return;
-
-        const key = buildKey(name, time, dateKey);
-        if (isTakenToday(row, key, dateKey, takenMap)) return;
-        if (snoozeUntil[key] && Date.now() < snoozeUntil[key]) return;
-
-        if (time === currentTime || (time < currentTime && !triggeredToday[key])) {
-          triggerAlert(name, time, meal, key, row);
-        }
-      });
-    }
-
-    document.addEventListener("pointerdown", () => { ensureAudioUnlocked(); }, { passive: true });
     window.addEventListener("load", () => {
-      syncRows();
-      checkReminders();
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/static/service-worker.js").catch(() => {});
-      }
+      registerServiceWorker();
     });
-    setInterval(checkReminders, 5000);
   </script>
 </body>
 </html>
