@@ -5,7 +5,7 @@ import os
 import tempfile
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
-from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
+from flask import Flask, flash, jsonify, redirect, render_template, request, send_from_directory
 
 try:
     from pywebpush import WebPushException, webpush
@@ -21,8 +21,9 @@ VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
 VAPID_PRIVATE_KEY_FILE = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip()
 VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
 
-# గమనిక: ప్రొడక్షన్‌లో దీన్ని మీ DB / SQLite / Postgres టేబుల్‌లో సేవ్ చేయండి
+# గమనిక: ప్రొడక్షన్‌లో వీటిని DB / SQLite / Postgres టేబుల్‌లో సేవ్ చేయండి
 SUBSCRIPTIONS = []
+MEDICINES = []
 
 
 @app.route("/")
@@ -32,7 +33,94 @@ def index():
 
 @app.route("/dashboard")
 def dashboard():
-    return render_template("dashboard.html", today=date.today().isoformat())
+    return render_template(
+        "dashboard.html",
+        today=date.today().isoformat(),
+        medicines=MEDICINES,
+    )
+
+
+def _handle_add_medicine():
+    if request.method == "POST":
+        name = (request.form.get("name") or request.form.get("medicine_name") or "").strip()
+        time_str = (request.form.get("time") or request.form.get("reminder_time") or "").strip()
+        notes = (request.form.get("notes") or request.form.get("dosage") or "").strip()
+        send_now = request.form.get("send_now") in ("1", "true", "on", "yes")
+
+        if not name:
+            flash("మెడిసిన్ పేరు ఇవ్వండి.")
+            return redirect("/add-medicine")
+
+        item = {
+            "id": len(MEDICINES) + 1,
+            "name": name,
+            "time": time_str,
+            "notes": notes,
+            "created_on": date.today().isoformat(),
+        }
+        MEDICINES.append(item)
+
+        if send_now and SUBSCRIPTIONS:
+            try:
+                body = f"{name} వేసుకునే సమయం అయింది!" + (f" ({time_str})" if time_str else "")
+                send_push_to_all(title="Medicine Reminder", body=body, url="/dashboard")
+            except Exception as exc:
+                flash(f"మెడిసిన్ సేవ్ అయింది, కానీ పుష్ పంపడంలో లోపం: {exc}")
+                return redirect("/dashboard")
+
+        flash("మెడిసిన్ రిమైండర్ సేవ్ అయింది!")
+        return redirect("/dashboard")
+
+    # templates/add_medicine.html లేకపోతే చిన్న fallback HTML ఫామ్ చూపిస్తుంది
+    template_path = os.path.join(app.root_path, "templates", "add_medicine.html")
+    if os.path.exists(template_path):
+        return render_template("add_medicine.html", today=date.today().isoformat())
+
+    return """
+    <!doctype html>
+    <html lang="te">
+    <head>
+      <meta charset="utf-8">
+      <title>Add Medicine</title>
+      <style>
+        body { font-family: sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
+        label { display: block; margin-top: 12px; font-weight: 600; }
+        input[type=text], input[type=time] { width: 100%; padding: 8px; margin-top: 4px; }
+        button { margin-top: 16px; padding: 10px 16px; cursor: pointer; }
+      </style>
+    </head>
+    <body>
+      <h2>Add Medicine</h2>
+      <form method="post">
+        <label>Medicine Name
+          <input type="text" name="name" required placeholder="ఉదా: Dolo 650">
+        </label>
+        <label>Reminder Time
+          <input type="time" name="time">
+        </label>
+        <label>Notes / Dosage
+          <input type="text" name="notes" placeholder="ఉదా: భోజనం తర్వాత 1 టాబ్లెట్">
+        </label>
+        <label>
+          <input type="checkbox" name="send_now" value="1"> ఇప్పుడే టెస్ట్ నోటిఫికేషన్ పంపండి
+        </label>
+        <button type="submit">Save Medicine</button>
+      </form>
+      <p><a href="/dashboard">← Back to Dashboard</a></p>
+    </body>
+    </html>
+    """
+
+
+@app.route("/add-medicine", methods=["GET", "POST"])
+def add_medicine():
+    return _handle_add_medicine()
+
+
+@app.route("/add_medicine", methods=["GET", "POST"])
+@app.route("/add", methods=["GET", "POST"])
+def add_medicine_legacy():
+    return _handle_add_medicine()
 
 
 @app.route("/service-worker.js")
