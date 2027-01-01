@@ -1,102 +1,232 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Medicine Reminder</title>
-  <link rel="manifest" href="/manifest.json" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard - Smart Medicine Reminder</title>
+  <link rel="manifest" href="/manifest.json">
+  <style>
+    body {
+      font-family: system-ui, Arial, sans-serif;
+      background: #f5f7fb;
+      margin: 0;
+      padding: 24px 16px;
+      color: #0f172a;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      padding: 16px 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      margin-bottom: 18px;
+    }
+    .topbar h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+    .meta {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 4px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn, button {
+      display: inline-block;
+      text-decoration: none;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn.secondary, button.secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .btn.danger {
+      background: #dc2626;
+      color: #fff;
+    }
+    .card {
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      margin-bottom: 18px;
+    }
+    .flash {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #334155;
+      white-space: pre-wrap;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 14px;
+    }
+    .empty {
+      color: #64748b;
+      font-size: 14px;
+      margin: 8px 0 0;
+    }
+  </style>
 </head>
 <body>
-  <h1>Smart Medicine Reminder</h1>
-  <p>Date: {{ today or "" }}</p>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1>Smart Medicine Reminder</h1>
+        <div class="meta">
+          Date: {{ today }}
+          {% if user %} · Logged in as: <strong>{{ user.email }}</strong>{% endif %}
+        </div>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/add-medicine">Add Medicine</a>
+        <button type="button" class="secondary" id="enable-push-btn">Enable Notifications</button>
+        <button type="button" class="secondary" id="test-push-btn">Test Push</button>
+        <a class="btn danger" href="/logout">Logout</a>
+      </div>
+    </div>
 
-  <a href="/add-medicine">Add Medicine</a>
-  <button id="enable-notifications-btn" type="button">Enable Notifications</button>
-  <span id="notif-status"></span>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="flash">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
 
-  <!-- ఇక్కడ మీ పాత medicines list / HTML ఉంచండి -->
+    <div class="card">
+      <h2 style="margin: 0 0 8px; font-size: 17px;">Scheduled Medicines</h2>
+      {% if medicines %}
+        <table>
+          <thead>
+            <tr>
+              <th>Medicine</th>
+              <th>Time</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in medicines %}
+              <tr>
+                <td><strong>{{ m.name }}</strong></td>
+                <td>{{ m.time or "-" }}</td>
+                <td>{{ m.notes or "-" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="empty">No medicines added yet. Click <strong>Add Medicine</strong> to create a reminder.</p>
+      {% endif %}
+      <div id="push-status" class="status"></div>
+    </div>
+  </div>
 
   <script>
+    const statusEl = document.getElementById("push-status");
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
     function urlBase64ToUint8Array(base64String) {
       const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
       const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
       const rawData = window.atob(base64);
-      const outputArray = new Uint8Array(rawData.length);
-      for (let i = 0; i < rawData.length; ++i) {
-        outputArray[i] = rawData.charCodeAt(i);
-      }
-      return outputArray;
-    }
-
-    async function registerServiceWorker() {
-      if (!("serviceWorker" in navigator)) {
-        throw new Error("Service Worker not supported");
-      }
-      return await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+      return Uint8Array.from([...rawData].map((ch) => ch.charCodeAt(0)));
     }
 
     async function enableNotifications() {
-      const statusEl = document.getElementById("notif-status");
-      const setStatus = (msg) => {
-        if (statusEl) statusEl.textContent = msg;
-      };
-
       try {
-        if (!("Notification" in window) || !("PushManager" in window)) {
-          setStatus("ఈ బ్రౌజర్‌లో పుష్ నోటిఫికేషన్లు సపోర్ట్ చేయవు.");
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+          setStatus("Push notifications are not supported in this browser.");
           return;
         }
 
         const permission = await Notification.requestPermission();
         if (permission !== "granted") {
-          setStatus("నోటిఫికేషన్ పర్మిషన్ ఇవ్వలేదు.");
+          setStatus("Notification permission was not granted.");
           return;
         }
 
-        const registration = await registerServiceWorker();
+        const reg = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
         await navigator.serviceWorker.ready;
 
-        const keyRes = await fetch("/vapid-public-key", { cache: "no-store" });
-        if (!keyRes.ok) {
-          throw new Error("VAPID public key fetch failed");
-        }
-        const { publicKey } = await keyRes.json();
-        if (!publicKey) {
-          throw new Error("VAPID publicKey missing");
+        const keyRes = await fetch("/vapid-public-key");
+        const keyData = await keyRes.json();
+        if (!keyRes.ok || !keyData.publicKey) {
+          setStatus("Failed to load VAPID public key: " + (keyData.error || keyRes.status));
+          return;
         }
 
-        let subscription = await registration.pushManager.getSubscription();
-        if (!subscription) {
-          subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(publicKey),
-          });
-        }
+        const subscription = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyData.publicKey),
+        });
 
         const subRes = await fetch("/subscribe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(subscription),
         });
+        const subData = await subRes.json();
         if (!subRes.ok) {
-          throw new Error("Subscription save failed");
+          setStatus("Subscribe failed: " + (subData.error || subRes.status));
+          return;
         }
 
-        setStatus("నోటిఫికేషన్లు యాక్టివ్ అయ్యాయి!");
+        setStatus("Notifications enabled and linked to your account.");
       } catch (err) {
-        console.error("Push setup error:", err);
-        setStatus("సెటప్‌లో సమస్య వచ్చింది. Console చెక్ చేయండి.");
+        setStatus("Error enabling notifications: " + err.message);
       }
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
-      const btn = document.getElementById("enable-notifications-btn");
-      if (btn) {
-        btn.addEventListener("click", enableNotifications);
+    async function testPush() {
+      try {
+        const res = await fetch("/test-push", { method: "POST" });
+        const data = await res.json();
+        setStatus(JSON.stringify(data, null, 2));
+      } catch (err) {
+        setStatus("Test push error: " + err.message);
       }
-      // పేజీ లోడ్ అయ్యాక SW ని సైలెంట్‌గా రిజిస్టర్ చేస్తుంది (404 వస్తే Console లో కనిపిస్తుంది)
-      registerServiceWorker().catch((err) => console.error("SW register failed:", err));
-    });
+    }
+
+    document.getElementById("enable-push-btn").addEventListener("click", enableNotifications);
+    document.getElementById("test-push-btn").addEventListener("click", testPush);
   </script>
 </body>
 </html>
