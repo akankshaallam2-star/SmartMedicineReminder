@@ -21,7 +21,7 @@ def add_medicine():
         name = request.form.get("name", "").strip()
         time = request.form.get("time", "").strip()
         meal_timing = request.form.get("meal_timing", "After Food").strip()
-        if name:
+        if name and time:
             medicines.append({
                 "name": name,
                 "time": time,
@@ -51,4 +51,3 @@ def delete_medicine(index):
 
 if __name__ == "__main__":
     app.run(debug=True)
-
