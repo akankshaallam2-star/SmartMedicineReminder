@@ -3,114 +3,99 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Medicine Dashboard</title>
+  <title>Smart Medicine Reminder</title>
   <link rel="manifest" href="/manifest.json" />
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 720px;
-      margin: 24px auto;
-      padding: 0 16px;
-    }
-    .toolbar {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-    }
-    button {
-      padding: 10px 16px;
-      cursor: pointer;
-    }
-    #push-status {
-      margin: 0;
-      font-size: 14px;
-    }
-  </style>
 </head>
 <body>
   <h1>Smart Medicine Reminder</h1>
-  <p>Date: {{ today }}</p>
+  <p>Date: {{ today or "" }}</p>
 
-  <div class="toolbar">
-    <a href="/add">Add Medicine</a>
-    <button id="enable-push-btn" type="button" onclick="enableNotifications()">
-      Enable Notifications
-    </button>
-    <p id="push-status"></p>
-  </div>
+  <a href="/add-medicine">Add Medicine</a>
+  <button id="enable-notifications-btn" type="button">Enable Notifications</button>
+  <span id="notif-status"></span>
 
-  <ul>
-    {% for med in medicines %}
-      <li>{{ med.name }}</li>
-    {% else %}
-      <li>No medicines added yet.</li>
-    {% endfor %}
-  </ul>
+  <!-- ఇక్కడ మీ పాత medicines list / HTML ఉంచండి -->
 
   <script>
     function urlBase64ToUint8Array(base64String) {
       const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
       const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
       const rawData = window.atob(base64);
-      return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
     }
 
     async function registerServiceWorker() {
-      if (!("serviceWorker" in navigator)) return null;
-      try {
-        // మీ Service Worker ఫైల్ static/sw.js లో ఉంటే "/static/sw.js" అని మార్చండి
-        return await navigator.serviceWorker.register("/sw.js");
-      } catch (err) {
-        console.error("SW register failed:", err);
-        return null;
+      if (!("serviceWorker" in navigator)) {
+        throw new Error("Service Worker not supported");
       }
+      return await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
     }
 
     async function enableNotifications() {
-      const statusEl = document.getElementById("push-status");
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-        statusEl.textContent = "ఈ బ్రౌజర్‌లో Push Notifications సపోర్ట్ లేదు.";
-        return;
-      }
+      const statusEl = document.getElementById("notif-status");
+      const setStatus = (msg) => {
+        if (statusEl) statusEl.textContent = msg;
+      };
 
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        statusEl.textContent = "నోటిఫికేషన్ పర్మిషన్ ఇవ్వలేదు.";
-        return;
-      }
+      try {
+        if (!("Notification" in window) || !("PushManager" in window)) {
+          setStatus("ఈ బ్రౌజర్‌లో పుష్ నోటిఫికేషన్లు సపోర్ట్ చేయవు.");
+          return;
+        }
 
-      await registerServiceWorker();
-      const reg = await navigator.serviceWorker.ready;
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          setStatus("నోటిఫికేషన్ పర్మిషన్ ఇవ్వలేదు.");
+          return;
+        }
 
-      const keyRes = await fetch("/vapid-public-key");
-      const { publicKey } = await keyRes.json();
-      if (!publicKey) {
-        statusEl.textContent = "VAPID Public Key దొరకలేదు.";
-        return;
-      }
+        const registration = await registerServiceWorker();
+        await navigator.serviceWorker.ready;
 
-      const subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
+        const keyRes = await fetch("/vapid-public-key", { cache: "no-store" });
+        if (!keyRes.ok) {
+          throw new Error("VAPID public key fetch failed");
+        }
+        const { publicKey } = await keyRes.json();
+        if (!publicKey) {
+          throw new Error("VAPID publicKey missing");
+        }
 
-      const subRes = await fetch("/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(subscription),
-      });
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+          });
+        }
 
-      if (subRes.ok) {
-        statusEl.textContent = "నోటిఫికేషన్లు యాక్టివ్ అయ్యాయి!";
-      } else {
-        statusEl.textContent = "సబ్‌స్క్రిప్షన్ సేవ్ చేయడంలో సమస్య వచ్చింది.";
+        const subRes = await fetch("/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(subscription),
+        });
+        if (!subRes.ok) {
+          throw new Error("Subscription save failed");
+        }
+
+        setStatus("నోటిఫికేషన్లు యాక్టివ్ అయ్యాయి!");
+      } catch (err) {
+        console.error("Push setup error:", err);
+        setStatus("సెటప్‌లో సమస్య వచ్చింది. Console చెక్ చేయండి.");
       }
     }
 
-    window.addEventListener("load", () => {
-      registerServiceWorker();
+    window.addEventListener("DOMContentLoaded", () => {
+      const btn = document.getElementById("enable-notifications-btn");
+      if (btn) {
+        btn.addEventListener("click", enableNotifications);
+      }
+      // పేజీ లోడ్ అయ్యాక SW ని సైలెంట్‌గా రిజిస్టర్ చేస్తుంది (404 వస్తే Console లో కనిపిస్తుంది)
+      registerServiceWorker().catch((err) => console.error("SW register failed:", err));
     });
   </script>
 </body>
