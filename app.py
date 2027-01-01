@@ -88,5 +88,18 @@ def send_push_to_all(title, body, url="/dashboard"):
     SUBSCRIPTIONS[:] = remaining
 
 
+# టెస్ట్ పూర్తయ్యాక భద్రత కోసం ఈ రూట్‌ను తొలగించండి
+@app.route("/test-push", methods=["GET", "POST"])
+def test_push():
+    if not SUBSCRIPTIONS:
+        return jsonify({"error": "No subscriptions found. Click Enable Notifications first."}), 400
+    send_push_to_all(
+        title="Medicine Reminder",
+        body="మీ మెడిసిన్ వేసుకునే సమయం అయింది!",
+        url="/dashboard",
+    )
+    return jsonify({"status": "sent", "subscribers": len(SUBSCRIPTIONS)})
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
