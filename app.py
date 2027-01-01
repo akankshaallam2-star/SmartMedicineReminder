@@ -1,4 +1,3 @@
-import base64
 from datetime import date
 import json
 import os
@@ -72,12 +71,7 @@ def _write_temp_vapid_pem(raw_key):
         raise ValueError("VAPID_PRIVATE_KEY is empty")
 
     pem_text = cleaned.replace("\\r", "").replace("\\n", "\n").replace("\r", "").strip()
-    try:
-        key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
-    except Exception:
-        decoded = base64.b64decode(cleaned).decode("utf-8").strip()
-        key = load_pem_private_key(decoded.encode("utf-8"), password=None)
-
+    key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
     clean_pem = key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
