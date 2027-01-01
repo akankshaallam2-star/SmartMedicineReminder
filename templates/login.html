@@ -1,141 +1,46 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Login - Smart Medicine Reminder</title>
   <style>
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: "Segoe UI", Arial, sans-serif;
-      background: linear-gradient(135deg, #e0f2fe 0%, #f3e8ff 50%, #fce7f3 100%);
-      padding: 20px;
-      color: #0f172a;
-    }
-
-    .login-card {
-      width: 100%;
-      max-width: 420px;
-      background: rgba(255, 255, 255, 0.95);
-      border-radius: 22px;
-      overflow: hidden;
-      box-shadow: 0 18px 40px rgba(30, 41, 59, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.85);
-    }
-
-    .login-header {
-      background: linear-gradient(120deg, #2563eb, #7c3aed);
-      color: #ffffff;
-      padding: 26px 24px;
-      text-align: center;
-    }
-
-    .badge {
-      display: inline-block;
-      background: rgba(255, 255, 255, 0.22);
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 10px;
-    }
-
-    .login-header h1 {
-      margin: 0;
-      font-size: 24px;
-      letter-spacing: 0.2px;
-    }
-
-    .login-header p {
-      margin: 6px 0 0;
-      font-size: 13px;
-      opacity: 0.92;
-    }
-
-    .login-body {
-      padding: 26px 24px 28px;
-    }
-
-    .field-group {
-      margin-bottom: 16px;
-    }
-
-    .field-group label {
-      display: block;
-      font-size: 13px;
-      font-weight: 600;
-      color: #334155;
-      margin-bottom: 6px;
-    }
-
-    .field-group input {
-      width: 100%;
-      padding: 12px 14px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 12px;
-      font-size: 15px;
-      background: #f8fafc;
-      color: #0f172a;
-      outline: none;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-    }
-
-    .field-group input:focus {
-      border-color: #6366f1;
-      background: #ffffff;
-      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.16);
-    }
-
-    .login-btn {
-      width: 100%;
-      padding: 12px 16px;
-      border: none;
-      border-radius: 12px;
-      font-size: 15px;
-      font-weight: 700;
-      color: #ffffff;
-      background: linear-gradient(135deg, #2563eb, #7c3aed);
-      cursor: pointer;
-      box-shadow: 0 10px 20px rgba(79, 70, 229, 0.28);
-      transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-
-    .login-btn:hover {
-      transform: translateY(-1px);
-      opacity: 0.97;
-    }
+    body { font-family: system-ui, Arial, sans-serif; background: #f5f7fb; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+    .card { background: #fff; width: 100%; max-width: 380px; padding: 28px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 16px; }
+    label { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; }
+    input { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; }
+    button { width: 100%; margin-top: 18px; padding: 11px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    .flash { background: #fef3c7; color: #92400e; padding: 10px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+    .footer { margin-top: 16px; font-size: 14px; text-align: center; }
   </style>
 </head>
 <body>
-  <div class="login-card">
-    <div class="login-header">
-      <div class="badge">💊 Daily Health Care</div>
-      <h1>Smart Medicine Reminder</h1>
-      <p>Sign in to manage your doses & meal timings</p>
-    </div>
+  <div class="card">
+    <h2>Login</h2>
 
-    <div class="login-body">
-      <form action="/" method="POST">
-        <div class="field-group">
-          <label for="username">Username</label>
-          <input id="username" type="text" name="username" placeholder="Enter username" required>
-        </div>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="flash">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
 
-        <div class="field-group">
-          <label for="password">Password</label>
-          <input id="password" type="password" name="password" placeholder="Enter password" required>
-        </div>
+    <form method="post">
+      <label for="email">Email</label>
+      <input id="email" type="email" name="email" required autocomplete="email">
 
-        <button type="submit" class="login-btn">Login</button>
-      </form>
+      <label for="password">Password</label>
+      <input id="password" type="password" name="password" required autocomplete="current-password">
+
+      <button type="submit">Login</button>
+    </form>
+
+    <div class="footer">
+      New user? <a href="/register">Create an account</a>
     </div>
   </div>
 </body>
 </html>
+
