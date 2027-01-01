@@ -1,3 +1,4 @@
+import base64
 from datetime import date
 import json
 import os
@@ -84,8 +85,24 @@ def _write_temp_vapid_pem(raw_key):
     try:
         key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
     except Exception as exc:
-        body_len = len("".join(lines[1:-1])) if len(lines) >= 3 else 0
-        raise ValueError(f"PEM check failed (lines={len(lines)}, body_len={body_len}): {exc}") from exc
+        body_str = "".join(lines[1:-1]) if len(lines) >= 3 else ""
+        # Base64URL raw 32-byte key fallback (ఒకవేళ PEM కాకుండా raw key ఇస్తే)
+        if not body_str and len(lines) == 1:
+            padded = lines[0] + "=" * (-len(lines[0]) % 4)
+            try:
+                raw_bytes = base64.urlsafe_b64decode(padded.encode("utf-8"))
+                if len(raw_bytes) == 32:
+                    from cryptography.hazmat.primitives.asymmetric import ec
+
+                    key = ec.derive_private_key(int.from_bytes(raw_bytes, "big"), ec.SECP256R1())
+                else:
+                    raise ValueError(f"Unexpected raw key length: {len(raw_bytes)}")
+            except Exception as raw_exc:
+                raise ValueError(f"PEM/raw key check failed: {raw_exc}") from raw_exc
+        else:
+            raise ValueError(
+                f"PEM check failed (lines={len(lines)}, body_len={len(body_str)}): {exc}"
+            ) from exc
 
     clean_pem = key.private_bytes(
         encoding=serialization.Encoding.PEM,
