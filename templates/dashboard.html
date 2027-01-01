@@ -9,7 +9,9 @@
     .top-bar { display: flex; justify-content: space-between; align-items: center; }
     .alert-box { display: none; background: #ffe8cc; border: 2px solid #f59f00; padding: 14px; border-radius: 8px; margin: 14px 0; }
     .med-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 8px; }
-    button { padding: 8px 12px; cursor: pointer; margin-right: 6px; }
+    .meal-tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 12px; background: #eef2ff; color: #1e3a8a; margin-left: 6px; }
+    button, select, input { padding: 8px 10px; }
+    button { cursor: pointer; margin-right: 6px; }
   </style>
 </head>
 <body>
@@ -29,6 +31,10 @@
   <form action="/add" method="POST" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;">
     <input type="text" name="name" placeholder="Medicine name" required>
     <input type="time" name="time" required>
+    <select name="meal_timing" required>
+      <option value="Before Food">Before Food</option>
+      <option value="After Food" selected>After Food</option>
+    </select>
     <button type="submit">Add</button>
   </form>
 
@@ -36,9 +42,11 @@
   <div id="medicineList">
     {% if medicines %}
       {% for med in medicines %}
-        <div class="med-row" data-name="{{ med.name }}" data-time="{{ med.time }}">
+        {% set timing = med.meal_timing if med.meal_timing else "After Food" %}
+        <div class="med-row" data-name="{{ med.name }}" data-time="{{ med.time }}" data-meal="{{ timing }}">
           <div>
             <strong>{{ med.name }}</strong> — Time: {{ med.time }}
+            <span class="meal-tag">{{ timing }}</span>
             <span class="status-badge" style="margin-left: 8px; color: #555;"></span>
           </div>
           <a href="/delete/{{ loop.index0 }}">Delete</a>
@@ -102,17 +110,17 @@
       }
     }
 
-    function triggerAlert(medName, medTime, key, rowEl) {
+    function triggerAlert(medName, medTime, mealTiming, key, rowEl) {
       if (currentAlert && currentAlert.key === key && alarmInterval) return;
-      currentAlert = { medName, medTime, key, rowEl };
+      currentAlert = { medName, medTime, mealTiming, key, rowEl };
 
-      document.getElementById("alertTitle").textContent = `Reminder: ${medName} (${medTime})`;
+      document.getElementById("alertTitle").textContent = `Reminder: ${medName} (${medTime} - ${mealTiming})`;
       document.getElementById("alertMessage").textContent =
-        "Did you take your medicine? Click 'Taken' to stop the sound.";
+        `Take ${medName} (${mealTiming}). Did you take it? Click 'Taken' to stop the sound.`;
       document.getElementById("activeAlertBox").style.display = "block";
 
       playAlarmSound();
-      showBrowserNotification("Medicine Reminder", `Time to take ${medName} (${medTime})`);
+      showBrowserNotification("Medicine Reminder", `Time to take ${medName} (${medTime}, ${mealTiming})`);
     }
 
     function markMedicineStatus(status) {
@@ -146,14 +154,15 @@
       rows.forEach((row) => {
         const medName = (row.dataset.name || "").trim();
         const medTime = (row.dataset.time || "").trim();
+        const mealTiming = (row.dataset.meal || "After Food").trim();
         if (!medName || !medTime) return;
 
-        const key = `${medName}-${medTime}-${now.toDateString()}`;
+        const key = `${medName}-${medTime}-${mealTiming}-${now.toDateString()}`;
         if (statusMap[key] === "Taken") return;
         if (snoozeUntil[key] && Date.now() < snoozeUntil[key]) return;
 
         if (medTime <= currentTime) {
-          triggerAlert(medName, medTime, key, row);
+          triggerAlert(medName, medTime, mealTiming, key, row);
         }
       });
     }
