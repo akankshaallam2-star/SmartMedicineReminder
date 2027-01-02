@@ -41,17 +41,20 @@ VAPID_PRIVATE_KEY_FILE = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip()
 VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
 
 SUBSCRIPTIONS_BY_USER = {}
-MEDICINES_BY_USER = {}
 SENT_REMINDERS = set()
 _SCHEDULER_STARTED = False
 _SCHEDULER_LOCK = threading.Lock()
 
 
+def open_db_connection():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 def get_db():
     if "db" not in g:
-        conn = sqlite3.connect(DB_PATH)
-        conn.row_factory = sqlite3.Row
-        g.db = conn
+        g.db = open_db_connection()
     return g.db
 
 
@@ -66,7 +69,7 @@ def init_db():
     db_dir = os.path.dirname(DB_PATH)
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_db_connection()
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS users (
@@ -74,6 +77,20 @@ def init_db():
             email TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS medicines (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            time TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT 'After Food',
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_on TEXT NOT NULL,
+            taken_at TEXT DEFAULT NULL
         )
         """
     )
@@ -189,7 +206,11 @@ def index():
 @login_required
 def dashboard():
     uid = g.user["id"]
-    medicines = MEDICINES_BY_USER.setdefault(uid, [])
+    rows = get_db().execute(
+        "SELECT id, name, time, notes, status, created_on FROM medicines WHERE user_id = ? ORDER BY id DESC",
+        (uid,),
+    ).fetchall()
+    medicines = [dict(r) for r in rows]
     return render_template(
         "dashboard.html",
         today=date.today().isoformat(),
@@ -200,7 +221,6 @@ def dashboard():
 
 def _handle_add_medicine():
     uid = g.user["id"]
-    medicines = MEDICINES_BY_USER.setdefault(uid, [])
 
     if request.method == "POST":
         name = (request.form.get("name") or request.form.get("medicine_name") or "").strip()
@@ -217,15 +237,17 @@ def _handle_add_medicine():
             flash("Please enter a medicine name.")
             return redirect("/add-medicine")
 
-        item = {
-            "id": len(medicines) + 1,
-            "name": name,
-            "time": time_str,
-            "notes": food_timing,
-            "status": "pending",
-            "created_on": date.today().isoformat(),
-        }
-        medicines.append(item)
+        today_str = date.today().isoformat()
+        db = get_db()
+        cur = db.execute(
+            """
+            INSERT INTO medicines (user_id, name, time, notes, status, created_on)
+            VALUES (?, ?, ?, ?, 'pending', ?)
+            """,
+            (uid, name, time_str, food_timing, today_str),
+        )
+        db.commit()
+        med_id = cur.lastrowid
 
         subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
         if send_now and subs:
@@ -236,7 +258,7 @@ def _handle_add_medicine():
                     title="Medicine Reminder",
                     body=body,
                     url="/dashboard",
-                    medicine_id=item["id"],
+                    medicine_id=med_id,
                 )
             except Exception as exc:
                 flash(f"Medicine saved, push failed: {exc}")
@@ -311,31 +333,36 @@ def add_medicine_legacy():
 @login_required
 def update_medicine_status(med_id):
     uid = g.user["id"]
-    medicines = MEDICINES_BY_USER.setdefault(uid, [])
     payload = request.get_json(silent=True) or {}
     status = (payload.get("status") or "").strip().lower()
 
     if status not in ("pending", "taken", "not_taken"):
         return jsonify({"error": "Invalid status"}), 400
 
-    for med in medicines:
-        if med["id"] == med_id:
-            med["status"] = status
-            return jsonify({"id": med_id, "status": status})
+    db = get_db()
+    row = db.execute("SELECT id FROM medicines WHERE id = ? AND user_id = ?", (med_id, uid)).fetchone()
+    if not row:
+        return jsonify({"error": "Medicine not found"}), 404
 
-    return jsonify({"error": "Medicine not found"}), 404
+    taken_at = time.strftime("%Y-%m-%d %H:%M:%S") if status == "taken" else None
+    db.execute(
+        "UPDATE medicines SET status = ?, taken_at = ? WHERE id = ? AND user_id = ?",
+        (status, taken_at, med_id, uid),
+    )
+    db.commit()
+    return jsonify({"id": med_id, "status": status})
 
 
 @app.route("/api/medicines/<int:med_id>/delete", methods=["POST"])
 @login_required
 def delete_medicine(med_id):
     uid = g.user["id"]
-    medicines = MEDICINES_BY_USER.setdefault(uid, [])
-    new_list = [m for m in medicines if m["id"] != med_id]
-    if len(new_list) == len(medicines):
+    db = get_db()
+    cur = db.execute("DELETE FROM medicines WHERE id = ? AND user_id = ?", (med_id, uid))
+    db.commit()
+    if cur.rowcount == 0:
         return jsonify({"error": "Medicine not found"}), 404
 
-    MEDICINES_BY_USER[uid] = new_list
     stale_keys = [k for k in SENT_REMINDERS if k[1] == uid and k[2] == med_id]
     for k in stale_keys:
         SENT_REMINDERS.discard(k)
@@ -347,9 +374,11 @@ def delete_medicine(med_id):
 @login_required
 def pending_medicines():
     uid = g.user["id"]
-    medicines = MEDICINES_BY_USER.get(uid, [])
-    pending = [m for m in medicines if m.get("status", "pending") != "taken"]
-    return jsonify({"pending": pending})
+    rows = get_db().execute(
+        "SELECT id, name, time, notes, status, created_on FROM medicines WHERE user_id = ? AND status != 'taken'",
+        (uid,),
+    ).fetchall()
+    return jsonify({"pending": [dict(r) for r in rows]})
 
 
 @app.route("/service-worker.js")
@@ -505,25 +534,32 @@ def _reminder_scheduler_loop():
         try:
             now_str = time.strftime("%H:%M")
             today_str = date.today().isoformat()
-            for uid, meds in list(MEDICINES_BY_USER.items()):
+            conn = open_db_connection()
+            try:
+                rows = conn.execute(
+                    "SELECT id, user_id, name, time, notes, status FROM medicines WHERE status != 'taken' AND time = ?",
+                    (now_str,),
+                ).fetchall()
+            finally:
+                conn.close()
+
+            for med in rows:
+                uid = med["user_id"]
                 if not SUBSCRIPTIONS_BY_USER.get(uid):
                     continue
-                for med in list(meds):
-                    med_time = (med.get("time") or "").strip()
-                    if not med_time or med.get("status") == "taken":
-                        continue
-                    key = (today_str, uid, med["id"], med_time)
-                    if med_time == now_str and key not in SENT_REMINDERS:
-                        SENT_REMINDERS.add(key)
-                        timing = (med.get("notes") or "After Food").strip()
-                        body = f"Time to take {med['name']} ({timing})"
-                        send_push_to_user(
-                            uid,
-                            title="Medicine Reminder",
-                            body=body,
-                            url="/dashboard",
-                            medicine_id=med["id"],
-                        )
+                med_time = (med["time"] or "").strip()
+                key = (today_str, uid, med["id"], med_time)
+                if key not in SENT_REMINDERS:
+                    SENT_REMINDERS.add(key)
+                    timing = (med["notes"] or "After Food").strip()
+                    body = f"Time to take {med['name']} ({timing})"
+                    send_push_to_user(
+                        uid,
+                        title="Medicine Reminder",
+                        body=body,
+                        url="/dashboard",
+                        medicine_id=med["id"],
+                    )
         except Exception as exc:
             print("Scheduler error:", exc)
         time.sleep(30)
@@ -548,11 +584,13 @@ def test_push():
     subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
     if not subs:
         return jsonify({"error": "No subscriptions found."}), 400
-    medicines = MEDICINES_BY_USER.get(uid, [])
-    pending_med = next((m for m in medicines if m.get("status", "pending") != "taken"), None)
-    med_id = pending_med["id"] if pending_med else None
-    timing = (pending_med.get("notes") or "After Food").strip() if pending_med else "After Food"
-    med_name = pending_med["name"] if pending_med else "medicine"
+    row = get_db().execute(
+        "SELECT id, name, notes FROM medicines WHERE user_id = ? AND status != 'taken' ORDER BY id DESC LIMIT 1",
+        (uid,),
+    ).fetchone()
+    med_id = row["id"] if row else None
+    timing = (row["notes"] or "After Food").strip() if row else "After Food"
+    med_name = row["name"] if row else "medicine"
     try:
         errors = send_push_to_user(
             uid,
