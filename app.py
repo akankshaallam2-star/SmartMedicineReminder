@@ -412,7 +412,68 @@ def logout():
 
 @app.route("/")
 def index():
-    return redirect("/dashboard" if g.user else "/login")
+    if g.user:
+        return redirect("/dashboard")
+    return """
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Welcome • Medicine Reminder</title>
+      <style>
+        body {
+          margin: 0;
+          min-height: 100vh;
+          display: grid;
+          place-items: center;
+          padding: 20px;
+          font-family: system-ui, -apple-system, Arial, sans-serif;
+          background: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 50%, #f5f3ff 100%);
+          color: #0f172a;
+        }
+        .box {
+          max-width: 480px;
+          width: 100%;
+          background: #fff;
+          border-radius: 24px;
+          overflow: hidden;
+          box-shadow: 0 20px 48px rgba(79, 70, 229, 0.16);
+          text-align: center;
+        }
+        .top {
+          background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 52%, #ec4899 100%);
+          color: #fff;
+          padding: 32px 24px;
+        }
+        .top h1 { margin: 0; font-size: 26px; }
+        .top p { margin: 8px 0 0; opacity: 0.94; font-size: 14px; }
+        .content { padding: 26px 24px 30px; }
+        .cta {
+          display: inline-block;
+          padding: 13px 26px;
+          border-radius: 14px;
+          background: linear-gradient(120deg, #4f46e5, #7c3aed, #ec4899);
+          color: #fff;
+          text-decoration: none;
+          font-weight: 700;
+          font-size: 15px;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="box">
+        <div class="top">
+          <h1>💊 Medicine Reminder</h1>
+          <p>Smart daily reminders, food timing &amp; 5-minute snooze alerts</p>
+        </div>
+        <div class="content">
+          <a class="cta" href="/login">Get Started →</a>
+        </div>
+      </div>
+    </body>
+    </html>
+    """
 
 
 @app.route("/dashboard")
