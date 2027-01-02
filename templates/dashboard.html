@@ -7,329 +7,299 @@
   <link rel="manifest" href="/manifest.json">
   <style>
     :root {
-      --bg-grad: radial-gradient(circle at 10% 10%, #e0e7ff 0%, #fae8ff 42%, #e0f2fe 100%);
-      --glass: rgba(255, 255, 255, 0.94);
+      --bg: #f3f7f6;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --teal: #0f766e;
+      --teal-soft: #ccfbf1;
+      --emerald: #059669;
+      --amber-bg: #fef3c7;
+      --amber-ink: #92400e;
+      --rose-bg: #ffe4e6;
+      --rose-ink: #be123c;
     }
     * { box-sizing: border-box; }
     body {
-      font-family: "Inter", system-ui, -apple-system, Arial, sans-serif;
       margin: 0;
-      padding: 28px 14px 56px;
+      padding: 26px 14px 56px;
       min-height: 100vh;
-      background: var(--bg-grad);
-      color: #0f172a;
+      font-family: "Inter", system-ui, -apple-system, Arial, sans-serif;
+      background: linear-gradient(180deg, #eef6f5 0%, #f8fafc 55%, #f1f5f9 100%);
+      color: var(--ink);
     }
     .wrap {
-      max-width: 900px;
+      max-width: 840px;
       margin: 0 auto;
     }
-    .card {
-      background: var(--glass);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      border-radius: 26px;
-      box-shadow: 0 24px 60px rgba(67, 56, 202, 0.16);
-      overflow: hidden;
-    }
     .header {
-      background: linear-gradient(125deg, #3730a3 0%, #7e22ce 50%, #db2777 100%);
+      background: linear-gradient(120deg, #0f766e 0%, #0d9488 55%, #0284c7 100%);
       color: #fff;
-      padding: 26px 28px;
+      border-radius: 22px;
+      padding: 22px 24px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 14px;
+      box-shadow: 0 14px 32px rgba(15, 118, 110, 0.18);
+      margin-bottom: 14px;
     }
     .header h2 {
       margin: 0;
-      font-size: 25px;
+      font-size: 22px;
       font-weight: 800;
       letter-spacing: -0.02em;
     }
     .header .sub {
+      margin-top: 5px;
       font-size: 13px;
-      opacity: 0.94;
-      margin-top: 6px;
-      font-weight: 500;
+      opacity: 0.92;
     }
     .actions {
       display: flex;
-      flex-wrap: wrap;
       gap: 10px;
+      align-items: center;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      border: 0;
-      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 12px;
       font-size: 13px;
+      font-weight: 700;
       text-decoration: none;
+      border: 0;
       cursor: pointer;
       color: #fff;
-      background: rgba(255, 255, 255, 0.22);
-      transition: transform 0.15s ease, background 0.15s ease;
+      background: rgba(255, 255, 255, 0.18);
+      transition: transform 0.12s ease, background 0.12s ease;
     }
-    .btn:hover {
-      transform: translateY(-1px);
-      background: rgba(255, 255, 255, 0.32);
-    }
+    .btn:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.26); }
     .btn.light {
       background: #fff;
-      color: #3730a3;
-      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+      color: var(--teal);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
     }
-    .hidden-tools {
-      display: none !important;
-    }
-    .body {
-      padding: 24px 28px 30px;
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-    .stat-pill {
-      border-radius: 18px;
-      padding: 14px 18px;
+    .summary-strip {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 18px;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      font-weight: 700;
-      font-size: 13.5px;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 14px;
     }
-    .stat-pill.pending { background: linear-gradient(135deg, #fffbeb, #fef3c7); color: #92400e; }
-    .stat-pill.taken { background: linear-gradient(135deg, #ecfdf5, #d1fae5); color: #065f46; }
-    .stat-pill.missed { background: linear-gradient(135deg, #fff1f2, #ffe4e6); color: #9f1239; }
-    .stat-pill strong { font-size: 22px; font-weight: 800; }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .pill.pending { background: var(--amber-bg); color: var(--amber-ink); }
+    .pill.taken { background: #dcfce7; color: #166534; }
+    .pill.missed { background: var(--rose-bg); color: var(--rose-ink); }
 
     .flash {
-      background: linear-gradient(90deg, #fef3c7 0%, #fde68a 100%);
-      color: #78350f;
-      border-left: 5px solid #f59e0b;
+      background: #f0fdfa;
+      color: #115e59;
+      border: 1px solid #99f6e4;
+      border-left: 5px solid var(--teal);
       padding: 12px 16px;
       border-radius: 14px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       font-weight: 600;
       font-size: 14px;
     }
     .alert-banner {
       display: none;
-      background: linear-gradient(95deg, #3730a3, #9333ea, #ec4899);
+      background: linear-gradient(95deg, #0f766e, #0284c7);
       color: #fff;
-      padding: 15px 20px;
-      border-radius: 18px;
-      margin-bottom: 18px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      margin-bottom: 14px;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
       font-weight: 700;
-      box-shadow: 0 12px 28px rgba(147, 51, 234, 0.28);
+      box-shadow: 0 12px 24px rgba(2, 132, 199, 0.22);
     }
-    .table-wrap {
-      overflow-x: auto;
-      border-radius: 20px;
-      background: #fff;
-      border: 1px solid #eef2ff;
-      padding: 8px 12px 14px;
+    .hidden-tools { display: none !important; }
+
+    .med-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    table {
-      width: 100%;
-      border-collapse: separate;
-      border-spacing: 0 10px;
-      font-size: 14px;
-    }
-    th {
-      text-align: left;
-      padding: 8px 12px;
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #64748b;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    tbody tr.med-row {
-      background: #f8fafc;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-    tbody tr.med-row:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 10px 22px rgba(79, 70, 229, 0.09);
-    }
-    tbody tr.med-row.status-pending { background: linear-gradient(90deg, #fffbeb 0%, #ffffff 72%); }
-    tbody tr.med-row.status-taken { background: linear-gradient(90deg, #ecfdf5 0%, #ffffff 72%); }
-    tbody tr.med-row.status-not_taken { background: linear-gradient(90deg, #fff1f2 0%, #ffffff 72%); }
-    td {
-      padding: 14px 12px;
-      vertical-align: middle;
-    }
-    td:first-child { border-radius: 16px 0 0 16px; }
-    td:last-child { border-radius: 0 16px 16px 0; }
-    .time-chip {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 10px;
-      background: #eef2ff;
-      color: #3730a3;
-      font-weight: 700;
-      font-size: 13px;
-    }
-    .food-chip {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 10px;
-      background: #fdf2f8;
-      color: #9d174d;
-      font-weight: 600;
-      font-size: 12.5px;
-    }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: capitalize;
-    }
-    .badge.pending { background: #fef3c7; color: #92400e; }
-    .badge.taken { background: #d1fae5; color: #065f46; }
-    .badge.not_taken { background: #ffe4e6; color: #9f1239; }
-    .snooze-tag {
-      display: block;
-      margin-top: 6px;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: #be123c;
-    }
-    .row-actions {
+    .med-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px 20px;
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .med-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.07);
+    }
+    .med-card.status-taken { border-left: 5px solid var(--emerald); }
+    .med-card.status-pending { border-left: 5px solid #f59e0b; }
+    .med-card.status-not_taken { border-left: 5px solid #e11d48; }
+
+    .med-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .med-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .badge.taken { background: #dcfce7; color: #166534; }
+    .badge.pending { background: var(--amber-bg); color: var(--amber-ink); }
+    .badge.not_taken { background: var(--rose-bg); color: var(--rose-ink); }
+
+    .med-meta {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .med-meta strong { color: #334155; }
+    .snooze-note {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--rose-ink);
+    }
+
+    .med-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
       align-items: center;
     }
-    .row-actions button {
-      padding: 7px 12px;
-      border-radius: 999px;
+    .act-btn {
+      padding: 9px 14px;
+      border-radius: 12px;
       border: 0;
+      font-size: 13px;
       font-weight: 700;
-      font-size: 12px;
       cursor: pointer;
       transition: transform 0.12s ease, filter 0.12s ease;
     }
-    .row-actions button:hover {
-      transform: translateY(-1px);
-      filter: brightness(1.04);
-    }
-    .btn-taken { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
-    .btn-not-taken { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
-    .btn-pending { background: #e2e8f0; color: #1e293b; }
-    .btn-delete { background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff; }
-    .empty-state {
+    .act-btn:hover { transform: translateY(-1px); filter: brightness(0.98); }
+    .btn-taken { background: #059669; color: #fff; }
+    .btn-not-taken { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .btn-pending { background: #f1f5f9; color: #334155; }
+    .btn-delete { background: #ffe4e6; color: #be123c; }
+
+    .empty {
+      background: var(--surface);
+      border: 1px dashed #cbd5e1;
+      border-radius: 18px;
+      padding: 32px 18px;
       text-align: center;
-      padding: 30px 16px;
-      color: #64748b;
+      color: var(--muted);
       font-weight: 600;
-    }
-    @media (max-width: 640px) {
-      .stats { grid-template-columns: 1fr; }
-      .header, .body { padding: 18px; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
-      <div class="header">
-        <div>
-          <h2>💊 Medicine Reminder</h2>
-          <div class="sub">User: {{ user.email }} • Today (IST): {{ today }}</div>
-        </div>
-        <div class="actions">
-          <a class="btn light" href="/add-medicine">+ Add Medicine</a>
-          <a class="btn" href="/logout">Logout</a>
-        </div>
+    <div class="header">
+      <div>
+        <h2>💊 Medicine Reminder</h2>
+        <div class="sub">{{ user.email }} • Today (IST): {{ today }}</div>
       </div>
-
-      <div class="body">
-        {% with messages = get_flashed_messages() %}
-          {% if messages %}
-            {% for msg in messages %}
-              <div class="flash">{{ msg }}</div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
-
-        <div id="liveBanner" class="alert-banner">
-          <span id="liveBannerText">Medicine Reminder!</span>
-          <button class="btn light" type="button" onclick="dismissBanner()">Dismiss</button>
-        </div>
-
-        <div class="stats">
-          <div class="stat-pill pending">
-            <span>⏳ Pending</span>
-            <strong>{{ medicines | selectattr('status', 'equalto', 'pending') | list | length }}</strong>
-          </div>
-          <div class="stat-pill taken">
-            <span>✅ Taken</span>
-            <strong>{{ medicines | selectattr('status', 'equalto', 'taken') | list | length }}</strong>
-          </div>
-          <div class="stat-pill missed">
-            <span>⏰ After 5 Mins Snooze</span>
-            <strong>{{ medicines | selectattr('status', 'equalto', 'not_taken') | list | length }}</strong>
-          </div>
-        </div>
-
-        <!-- Hidden background controls (kept in DOM for compatibility) -->
-        <div class="hidden-tools" aria-hidden="true">
-          <button id="enablePushBtn" type="button">Enable Push</button>
-          <button id="testSoundBtn" type="button">Test Sound</button>
-          <button id="resetPushBtn" type="button">Reset Push</button>
-          <span id="pushStatusText"></span>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Medicine</th>
-                <th>Time</th>
-                <th>Food</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for m in medicines %}
-                <tr class="med-row status-{{ m.status }}" data-med-id="{{ m.id }}" data-med-name="{{ m.name }}" data-med-notes="{{ m.notes }}">
-                  <td><strong>{{ m.name }}</strong></td>
-                  <td><span class="time-chip">{{ m.time or "-" }}</span></td>
-                  <td><span class="food-chip">{{ m.notes }}</span></td>
-                  <td>
-                    <span class="badge {{ m.status }}">{{ "Not Taken" if m.status == "not_taken" else m.status }}</span>
-                    <span class="snooze-tag" id="snooze-label-{{ m.id }}">{% if m.status == "not_taken" %}After 5 mins snooze active{% endif %}</span>
-                  </td>
-                  <td class="row-actions">
-                    <button class="btn-taken" onclick="setStatus({{ m.id }}, 'taken')">Taken</button>
-                    <button class="btn-not-taken" onclick="setStatus({{ m.id }}, 'not_taken')">Not Taken • 5m Snooze</button>
-                    <button class="btn-pending" onclick="setStatus({{ m.id }}, 'pending')">Pending</button>
-                    <button class="btn-delete" onclick="deleteMed({{ m.id }})">Delete</button>
-                  </td>
-                </tr>
-              {% else %}
-                <tr><td colspan="5" class="empty-state">No medicines added yet. Tap "+ Add Medicine" to start.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
+      <div class="actions">
+        <a class="btn light" href="/add-medicine">+ Add Medicine</a>
+        <a class="btn" href="/logout">Logout</a>
       </div>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="flash">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div id="liveBanner" class="alert-banner">
+      <span id="liveBannerText">Medicine Reminder!</span>
+      <button class="btn light" type="button" onclick="dismissBanner()">Dismiss</button>
+    </div>
+
+    <div class="summary-strip">
+      <div class="pills">
+        <span class="pill pending">Pending: {{ medicines | selectattr('status', 'equalto', 'pending') | list | length }}</span>
+        <span class="pill taken">Taken: {{ medicines | selectattr('status', 'equalto', 'taken') | list | length }}</span>
+        <span class="pill missed">Not Taken (5m Snooze): {{ medicines | selectattr('status', 'equalto', 'not_taken') | list | length }}</span>
+      </div>
+      <span id="clockIST">IST</span>
+    </div>
+
+    <!-- Hidden background controls (kept in DOM for compatibility) -->
+    <div class="hidden-tools" aria-hidden="true">
+      <button id="enablePushBtn" type="button">Enable Push</button>
+      <button id="testSoundBtn" type="button">Test Sound</button>
+      <button id="resetPushBtn" type="button">Reset Push</button>
+      <span id="pushStatusText"></span>
+    </div>
+
+    <div class="med-list">
+      {% for m in medicines %}
+        <div class="med-card status-{{ m.status }}" data-med-id="{{ m.id }}" data-med-name="{{ m.name }}" data-med-notes="{{ m.notes }}">
+          <div>
+            <div class="med-title-row">
+              <span class="med-name">{{ m.name }}</span>
+              <span class="badge {{ m.status }}">{{ "Not Taken" if m.status == "not_taken" else m.status }}</span>
+            </div>
+            <div class="med-meta">
+              Time: <strong>{{ m.time or "-" }}</strong> • {{ m.notes }}
+            </div>
+            <div class="snooze-note" id="snooze-label-{{ m.id }}">
+              {% if m.status == "not_taken" %}After 5 mins snooze active{% endif %}
+            </div>
+          </div>
+          <div class="med-actions">
+            <button class="act-btn btn-taken" onclick="setStatus({{ m.id }}, 'taken')">Taken</button>
+            <button class="act-btn btn-not-taken" onclick="setStatus({{ m.id }}, 'not_taken')">Not Taken • 5m Snooze</button>
+            <button class="act-btn btn-pending" onclick="setStatus({{ m.id }}, 'pending')">Pending</button>
+            <button class="act-btn btn-delete" onclick="deleteMed({{ m.id }})">Delete</button>
+          </div>
+        </div>
+      {% else %}
+        <div class="empty">No medicines added yet. Tap "+ Add Medicine" to schedule your first dose.</div>
+      {% endfor %}
     </div>
   </div>
 
@@ -419,10 +389,10 @@
     }
 
     function getMedicineMeta(id) {
-      const row = document.querySelector(`tr[data-med-id="${id}"]`);
+      const card = document.querySelector(`.med-card[data-med-id="${id}"]`);
       return {
-        name: row?.dataset?.medName || "Medicine",
-        notes: row?.dataset?.medNotes || "After Food"
+        name: card?.dataset?.medName || "Medicine",
+        notes: card?.dataset?.medNotes || "After Food"
       };
     }
 
@@ -447,10 +417,9 @@
 
     function scheduleSnoozeTimer(idStr, delayMs) {
       clearSnoozeTimer(idStr);
-      const safeDelay = Math.max(0, Number(delayMs));
       snoozeTimers[idStr] = setTimeout(() => {
         triggerSnoozeAlarm(idStr);
-      }, safeDelay);
+      }, Math.max(0, Number(delayMs)));
     }
 
     function updateSnoozeLabels() {
@@ -463,13 +432,22 @@
         const secs = Math.floor((remMs % 60000) / 1000);
         label.textContent = `After 5 mins snooze: ${mins}m ${String(secs).padStart(2, "0")}s left`;
       }
+      const clockEl = document.getElementById("clockIST");
+      if (clockEl) {
+        clockEl.textContent = "IST: " + new Date().toLocaleTimeString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+      }
     }
 
     function initAllSnoozeTimers() {
       const now = Date.now();
       for (const [idStr, dueAt] of Object.entries(snoozeMap)) {
-        const row = document.querySelector(`tr[data-med-id="${idStr}"]`);
-        if (!row || !row.classList.contains("status-not_taken")) {
+        const card = document.querySelector(`.med-card[data-med-id="${idStr}"]`);
+        if (!card || !card.classList.contains("status-not_taken")) {
           delete snoozeMap[idStr];
           continue;
         }
@@ -535,8 +513,7 @@
         clearSnoozeTimer(idStr);
         saveSnoozeMap();
       } else if (status === "not_taken") {
-        const dueAt = Date.now() + SNOOZE_MS;
-        snoozeMap[idStr] = dueAt;
+        snoozeMap[idStr] = Date.now() + SNOOZE_MS;
         saveSnoozeMap();
         const meta = getMedicineMeta(id);
         showBanner(`Not Taken marked for ${meta.name}. After 5 mins snooze set — alarm will ring in 5:00.`);
