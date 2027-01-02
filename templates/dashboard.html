@@ -13,13 +13,15 @@
     .flash { background: #fef3c7; color: #92400e; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
     .meta { color: #475569; font-size: 14px; margin-top: 4px; }
+    .snooze-text { color: #b45309; font-weight: 600; margin-left: 6px; }
     .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
     .status-pending, .status-not_taken { background: #fee2e2; color: #991b1b; }
     .status-taken { background: #dcfce7; color: #166534; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; }
-    .controls button { padding: 7px 12px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .controls button { padding: 8px 12px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; }
     .btn-taken { background: #16a34a; color: #fff; }
-    .btn-not-taken { background: #dc2626; color: #fff; }
+    .btn-not-taken { background: #dc2626; color: #fff; line-height: 1.25; text-align: center; }
+    .btn-not-taken small { display: block; font-size: 11px; font-weight: 500; opacity: 0.95; }
     .btn-delete { background: #334155; color: #fff; }
     .hidden-hooks { display: none !important; }
   </style>
@@ -59,11 +61,15 @@
           <div class="meta">
             {% if med.time %}Time: <strong>{{ med.time }}</strong>{% endif %}
             {% if med.notes %} · {{ med.notes }}{% endif %}
+            <span id="snooze-label-{{ med.id }}" class="snooze-text"></span>
           </div>
         </div>
         <div class="controls">
           <button type="button" class="btn-taken" onclick="setMedicineStatus({{ med.id }}, 'taken')">Taken</button>
-          <button type="button" class="btn-not-taken" onclick="setMedicineStatus({{ med.id }}, 'not_taken')">Not Taken</button>
+          <button type="button" class="btn-not-taken" onclick="setMedicineStatus({{ med.id }}, 'not_taken')">
+            Not Taken
+            <small>Snooze after 5 minutes</small>
+          </button>
           <button type="button" class="btn-delete" onclick="deleteMedicine({{ med.id }})">Delete</button>
         </div>
       </div>
@@ -146,6 +152,31 @@
       return `${hh}:${mm}` >= medTime;
     }
 
+    function updateSnoozeLabels() {
+      const nowMs = Date.now();
+      document.querySelectorAll("[data-med-id]").forEach((card) => {
+        const medId = card.getAttribute("data-med-id");
+        const label = document.getElementById(`snooze-label-${medId}`);
+        if (!label) return;
+
+        if (takenByMed[String(medId)]) {
+          label.textContent = "";
+          return;
+        }
+
+        const snoozeEnd = Number(snoozeUntilByMed[String(medId)] || 0);
+        const remainingMs = snoozeEnd - nowMs;
+        if (remainingMs > 0) {
+          const totalSec = Math.ceil(remainingMs / 1000);
+          const mins = Math.floor(totalSec / 60);
+          const secs = String(totalSec % 60).padStart(2, "0");
+          label.textContent = `· Snooze after 5 minutes (${mins}:${secs} left)`;
+        } else {
+          label.textContent = "";
+        }
+      });
+    }
+
     function syncBadgesFromTakenCache() {
       Object.keys(takenByMed).forEach((id) => {
         if (takenByMed[id]) {
@@ -159,6 +190,7 @@
     }
 
     async function checkPendingAlarmLoop() {
+      updateSnoozeLabels();
       try {
         const res = await fetch("/api/medicines/pending", { cache: "no-store" });
         if (res.status === 401 || res.status === 403 || !res.ok) {
@@ -205,6 +237,8 @@
         badge.textContent = status.replace("_", " ");
         badge.className = `badge status-${status}`;
       }
+
+      updateSnoozeLabels();
 
       try {
         await fetch(`/api/medicines/${medId}/status`, {
@@ -295,8 +329,10 @@
 
     window.addEventListener("load", () => {
       syncBadgesFromTakenCache();
+      updateSnoozeLabels();
       subscribePush(true).catch(() => {});
       checkPendingAlarmLoop();
+      setInterval(updateSnoozeLabels, 1000);
       setInterval(checkPendingAlarmLoop, 10000);
     });
   </script>
