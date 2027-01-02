@@ -75,22 +75,34 @@
   <script>
     let alarmTimer = null;
     let audioCtx = null;
+    const snoozeUntilByMed = {};
+    const SNOOZE_MS = 5 * 60 * 1000; // 5 minutes
 
     function playAlarmBeep() {
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return;
         if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = "sine";
         osc.frequency.value = 880;
-        gain.gain.value = 0.08;
+        gain.gain.value = 0.1;
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start();
-        osc.stop(audioCtx.currentTime + 0.35);
+        osc.stop(audioCtx.currentTime + 0.4);
       } catch (_) {}
+    }
+
+    function startAlarmLoop() {
+      if (!alarmTimer) {
+        playAlarmBeep();
+        alarmTimer = setInterval(playAlarmBeep, 4000);
+      }
     }
 
     function stopAlarmLoop() {
@@ -113,12 +125,16 @@
         const res = await fetch("/api/medicines/pending");
         if (!res.ok) return;
         const data = await res.json();
-        const due = (data.pending || []).filter((m) => isTimeDue(m.time));
-        if (due.length > 0) {
-          if (!alarmTimer) {
-            playAlarmBeep();
-            alarmTimer = setInterval(playAlarmBeep, 12000);
-          }
+        const nowMs = Date.now();
+
+        const activeDue = (data.pending || []).filter((m) => {
+          if (!isTimeDue(m.time)) return false;
+          const snoozeEnd = snoozeUntilByMed[m.id] || 0;
+          return nowMs >= snoozeEnd;
+        });
+
+        if (activeDue.length > 0) {
+          startAlarmLoop();
         } else {
           stopAlarmLoop();
         }
@@ -138,6 +154,14 @@
         badge.textContent = status.replace("_", " ");
         badge.className = `badge status-${status}`;
       }
+
+      if (status === "taken") {
+        delete snoozeUntilByMed[medId];
+      } else if (status === "not_taken") {
+        snoozeUntilByMed[medId] = Date.now() + SNOOZE_MS;
+        stopAlarmLoop();
+      }
+
       await checkPendingAlarmLoop();
     }
 
@@ -186,10 +210,16 @@
       fetch("/test-push", { method: "POST" }).catch(() => {});
     });
 
+    document.addEventListener("click", () => {
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }, { passive: true });
+
     window.addEventListener("load", () => {
       subscribePush(true).catch(() => {});
       checkPendingAlarmLoop();
-      setInterval(checkPendingAlarmLoop, 20000);
+      setInterval(checkPendingAlarmLoop, 10000);
     });
   </script>
 </body>
