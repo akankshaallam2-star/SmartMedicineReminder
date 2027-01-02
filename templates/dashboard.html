@@ -18,7 +18,7 @@
       color: #0f172a;
     }
     .wrap {
-      max-width: 780px;
+      max-width: 820px;
       margin: 0 auto;
     }
     .card {
@@ -116,6 +116,11 @@
     .badge.pending { background: #fef3c7; color: #92400e; }
     .badge.taken { background: #dcfce7; color: #166534; }
     .badge.not_taken { background: #fee2e2; color: #991b1b; }
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
     .row-actions button {
       padding: 6px 10px;
       border-radius: 8px;
@@ -123,7 +128,6 @@
       font-weight: 700;
       font-size: 12px;
       cursor: pointer;
-      margin-right: 4px;
     }
   </style>
 </head>
@@ -175,13 +179,14 @@
           </thead>
           <tbody>
             {% for m in medicines %}
-              <tr>
+              <tr data-med-id="{{ m.id }}" data-med-name="{{ m.name }}" data-med-notes="{{ m.notes }}">
                 <td><strong>{{ m.name }}</strong></td>
                 <td>{{ m.time or "-" }}</td>
                 <td>{{ m.notes }}</td>
                 <td><span class="badge {{ m.status }}">{{ m.status }}</span></td>
                 <td class="row-actions">
                   <button style="background:#16a34a;color:#fff;" onclick="setStatus({{ m.id }}, 'taken')">Taken</button>
+                  <button style="background:#d97706;color:#fff;" onclick="setStatus({{ m.id }}, 'not_taken')">Not Taken</button>
                   <button style="background:#e2e8f0;color:#0f172a;" onclick="setStatus({{ m.id }}, 'pending')">Pending</button>
                   <button style="background:#dc2626;color:#fff;" onclick="deleteMed({{ m.id }})">Delete</button>
                 </td>
@@ -197,8 +202,16 @@
 
   <script>
     const TRIGGERED_KEY = "med_alerted_" + "{{ today }}";
+    const SNOOZE_KEY = "med_snooze_until_" + "{{ today }}";
+    const SNOOZE_MS = 5 * 60 * 1000; // 5 minutes
+
     const alertedSet = new Set(JSON.parse(sessionStorage.getItem(TRIGGERED_KEY) || "[]"));
+    const snoozeMap = JSON.parse(localStorage.getItem(SNOOZE_KEY) || "{}");
     let audioUnlocked = false;
+
+    function saveSnoozeMap() {
+      localStorage.setItem(SNOOZE_KEY, JSON.stringify(snoozeMap));
+    }
 
     function setStatusMsg(text) {
       const el = document.getElementById("pushStatusText");
@@ -231,20 +244,20 @@
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
-        const notes = [880, 1046.5, 880];
+        const notes = [880, 1046.5, 880, 1046.5];
         notes.forEach((freq, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = "sine";
           osc.frequency.value = freq;
-          gain.gain.value = 0.22;
+          gain.gain.value = 0.24;
           osc.connect(gain);
           gain.connect(ctx.destination);
-          const startAt = ctx.currentTime + idx * 0.28;
+          const startAt = ctx.currentTime + idx * 0.26;
           osc.start(startAt);
-          osc.stop(startAt + 0.22);
+          osc.stop(startAt + 0.2);
         });
-        setTimeout(() => ctx.close().catch(() => {}), 1400);
+        setTimeout(() => ctx.close().catch(() => {}), 1600);
       } catch (err) {
         console.log("Beep failed:", err);
       }
@@ -311,18 +324,44 @@
       } catch (_) {}
     }
 
+    function getMedicineMeta(id) {
+      const row = document.querySelector(`tr[data-med-id="${id}"]`);
+      return {
+        name: row?.dataset?.medName || "Medicine",
+        notes: row?.dataset?.medNotes || "After Food"
+      };
+    }
+
     async function setStatus(id, status) {
+      unlockAudioOnce();
       const res = await fetch(`/api/medicines/${id}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status })
       });
-      if (res.ok) location.reload();
+      if (!res.ok) return;
+
+      if (status === "taken") {
+        delete snoozeMap[String(id)];
+        saveSnoozeMap();
+      } else if (status === "not_taken") {
+        snoozeMap[String(id)] = Date.now() + SNOOZE_MS;
+        saveSnoozeMap();
+        const meta = getMedicineMeta(id);
+        showBanner(`Not Taken marked for ${meta.name}. Sound will repeat in 5 minutes.`);
+        setTimeout(() => location.reload(), 900);
+        return;
+      }
+      location.reload();
     }
 
     async function deleteMed(id) {
       const res = await fetch(`/api/medicines/${id}/delete`, { method: "POST" });
-      if (res.ok) location.reload();
+      if (res.ok) {
+        delete snoozeMap[String(id)];
+        saveSnoozeMap();
+        location.reload();
+      }
     }
 
     function getNowISTHHMM() {
@@ -337,13 +376,32 @@
       return `${h}:${m}`;
     }
 
+    function checkSnoozedNotTaken() {
+      const now = Date.now();
+      let changed = false;
+      for (const [idStr, dueAt] of Object.entries(snoozeMap)) {
+        if (now >= Number(dueAt)) {
+          const meta = getMedicineMeta(idStr);
+          showLocalReminderNotification(
+            "Reminder Retry (Not Taken)",
+            `5 mins over: please take ${meta.name} (${meta.notes})`
+          );
+          snoozeMap[idStr] = now + SNOOZE_MS;
+          changed = true;
+        }
+      }
+      if (changed) saveSnoozeMap();
+    }
+
     async function checkDueReminders() {
+      checkSnoozedNotTaken();
       try {
         const res = await fetch("/api/medicines/pending");
         if (!res.ok) return;
         const data = await res.json();
         const nowHHMM = getNowISTHHMM();
         for (const med of (data.pending || [])) {
+          if (med.status === "not_taken") continue;
           const medTime = (med.time || "").trim();
           const key = `${med.id}_${medTime}_${nowHHMM}`;
           if (medTime && medTime === nowHHMM && !alertedSet.has(key)) {
