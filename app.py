@@ -347,4 +347,232 @@ def delete_medicine(med_id):
 @login_required
 def pending_medicines():
     uid = g.user["id"]
-    medicines =
+    medicines = MEDICINES_BY_USER.get(uid, [])
+    pending = [m for m in medicines if m.get("status", "pending") != "taken"]
+    return jsonify({"pending": pending})
+
+
+@app.route("/service-worker.js")
+def service_worker():
+    response = send_from_directory("static", "service-worker.js", mimetype="application/javascript")
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/vapid-public-key")
+def vapid_public_key():
+    if not VAPID_PUBLIC_KEY:
+        return jsonify({"error": "VAPID_PUBLIC_KEY missing"}), 500
+    return jsonify({"publicKey": VAPID_PUBLIC_KEY})
+
+
+@app.route("/subscribe", methods=["POST"])
+@login_required
+def subscribe():
+    data = request.get_json(silent=True) or {}
+    endpoint = data.get("endpoint")
+    if not endpoint:
+        return jsonify({"error": "Invalid subscription"}), 400
+
+    uid = g.user["id"]
+    user_subs = SUBSCRIPTIONS_BY_USER.setdefault(uid, [])
+    existing = [s for s in user_subs if s.get("endpoint") != endpoint]
+    existing.append(data)
+    SUBSCRIPTIONS_BY_USER[uid] = existing
+    return jsonify({"status": "subscribed"}), 201
+
+
+def _resolve_vapid_private_key():
+    secret_path = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip() or VAPID_PRIVATE_KEY_FILE
+    if secret_path and os.path.exists(secret_path):
+        with open(secret_path, "rb") as f:
+            pem_bytes = f.read()
+        key = load_pem_private_key(pem_bytes, password=None)
+        clean_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
+        tmp.write(clean_pem)
+        tmp.close()
+        return tmp.name, True
+
+    raw_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip() or VAPID_PRIVATE_KEY
+    cleaned = (raw_key or "").strip().strip('"').strip("'")
+    if not cleaned:
+        raise ValueError("VAPID_PRIVATE_KEY_FILE or VAPID_PRIVATE_KEY is missing")
+
+    text = cleaned.replace("\\r", "").replace("\\n", "\n").replace("\r", "").strip()
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+    if lines and lines[0].startswith("-----BEGIN") and lines[-1].startswith("-----END"):
+        header, footer = lines[0], lines[-1]
+        body = "".join(lines[1:-1]).replace(" ", "")
+        wrapped = "\n".join(body[i : i + 64] for i in range(0, len(body), 64))
+        pem_text = f"{header}\n{wrapped}\n{footer}\n"
+    else:
+        pem_text = "\n".join(lines) + "\n"
+
+    try:
+        key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
+    except Exception as exc:
+        body_str = "".join(lines[1:-1]) if len(lines) >= 3 else ""
+        if not body_str and len(lines) == 1:
+            padded = lines[0] + "=" * (-len(lines[0]) % 4)
+            try:
+                raw_bytes = base64.urlsafe_b64decode(padded.encode("utf-8"))
+                if len(raw_bytes) == 32:
+                    key = ec.derive_private_key(int.from_bytes(raw_bytes, "big"), ec.SECP256R1())
+                else:
+                    raise ValueError(f"Unexpected raw key length: {len(raw_bytes)}")
+            except Exception as raw_exc:
+                raise ValueError(f"PEM/raw key check failed: {raw_exc}") from raw_exc
+        else:
+            raise ValueError(
+                f"PEM check failed (lines={len(lines)}, body_len={len(body_str)}): {exc}"
+            ) from exc
+
+    clean_pem = key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
+    tmp.write(clean_pem)
+    tmp.close()
+    return tmp.name, True
+
+
+def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
+    if not webpush:
+        raise RuntimeError("pywebpush missing")
+
+    subs = SUBSCRIPTIONS_BY_USER.get(user_id, [])
+    if not subs:
+        return []
+
+    payload_obj = {"title": title, "body": body, "url": url}
+    if medicine_id is not None:
+        payload_obj["medicine_id"] = medicine_id
+        payload_obj["tag"] = f"med-{medicine_id}"
+    payload = json.dumps(payload_obj)
+    vapid_claims = {
+        "sub": VAPID_CLAIM_EMAIL if VAPID_CLAIM_EMAIL.startswith("mailto:") else f"mailto:{VAPID_CLAIM_EMAIL}"
+    }
+    pem_path, is_temp = _resolve_vapid_private_key()
+
+    remaining = []
+    errors = []
+    try:
+        for sub in subs:
+            try:
+                webpush(
+                    subscription_info=sub,
+                    data=payload,
+                    vapid_private_key=pem_path,
+                    vapid_claims=vapid_claims,
+                )
+                remaining.append(sub)
+            except WebPushException as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                errors.append(f"WebPushException({status}): {exc}")
+                if status not in (403, 404, 410):
+                    remaining.append(sub)
+            except Exception as exc:
+                errors.append(f"{type(exc).__name__}: {exc}")
+                remaining.append(sub)
+    finally:
+        if is_temp:
+            try:
+                os.remove(pem_path)
+            except OSError:
+                pass
+
+    SUBSCRIPTIONS_BY_USER[user_id] = remaining
+    if errors and not remaining:
+        raise RuntimeError(" | ".join(errors))
+    return errors
+
+
+def _reminder_scheduler_loop():
+    while True:
+        try:
+            now_str = time.strftime("%H:%M")
+            today_str = date.today().isoformat()
+            for uid, meds in list(MEDICINES_BY_USER.items()):
+                if not SUBSCRIPTIONS_BY_USER.get(uid):
+                    continue
+                for med in list(meds):
+                    med_time = (med.get("time") or "").strip()
+                    if not med_time or med.get("status") == "taken":
+                        continue
+                    key = (today_str, uid, med["id"], med_time)
+                    if med_time == now_str and key not in SENT_REMINDERS:
+                        SENT_REMINDERS.add(key)
+                        timing = (med.get("notes") or "After Food").strip()
+                        body = f"Time to take {med['name']} ({timing})"
+                        send_push_to_user(
+                            uid,
+                            title="Medicine Reminder",
+                            body=body,
+                            url="/dashboard",
+                            medicine_id=med["id"],
+                        )
+        except Exception as exc:
+            print("Scheduler error:", exc)
+        time.sleep(30)
+
+
+def start_reminder_scheduler():
+    global _SCHEDULER_STARTED
+    with _SCHEDULER_LOCK:
+        if _SCHEDULER_STARTED:
+            return
+        threading.Thread(target=_reminder_scheduler_loop, daemon=True).start()
+        _SCHEDULER_STARTED = True
+
+
+start_reminder_scheduler()
+
+
+@app.route("/test-push", methods=["GET", "POST"])
+@login_required
+def test_push():
+    uid = g.user["id"]
+    subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
+    if not subs:
+        return jsonify({"error": "No subscriptions found."}), 400
+    medicines = MEDICINES_BY_USER.get(uid, [])
+    pending_med = next((m for m in medicines if m.get("status", "pending") != "taken"), None)
+    med_id = pending_med["id"] if pending_med else None
+    timing = (pending_med.get("notes") or "After Food").strip() if pending_med else "After Food"
+    med_name = pending_med["name"] if pending_med else "medicine"
+    try:
+        errors = send_push_to_user(
+            uid,
+            title="Medicine Reminder",
+            body=f"Time to take {med_name} ({timing})",
+            url="/dashboard",
+            medicine_id=med_id,
+        )
+        return jsonify(
+            {
+                "status": "sent",
+                "subscribers": len(SUBSCRIPTIONS_BY_USER.get(uid, [])),
+                "medicine_id": med_id,
+                "errors": errors,
+            }
+        )
+    except Exception as exc:
+        return jsonify({"error": f"{type(exc).__name__}: {exc}"}), 500
+
+
+if __name__ == "__main__":
+    start_reminder_scheduler()
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
