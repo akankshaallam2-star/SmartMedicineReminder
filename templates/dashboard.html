@@ -13,8 +13,8 @@
       --text: #0f172a;
       --muted: #64748b;
       --primary: #4f46e5;
-      --accent: #7c3aed;
       --success: #16a34a;
+      --warning: #d97706;
       --danger: #dc2626;
       --border: #e2e8f0;
     }
@@ -28,7 +28,7 @@
       padding: 20px 14px 48px;
     }
     .container {
-      max-width: 720px;
+      max-width: 740px;
       margin: 0 auto;
     }
     .topbar {
@@ -43,15 +43,8 @@
       justify-content: space-between;
       box-shadow: 0 14px 32px rgba(79, 70, 229, 0.2);
     }
-    .topbar h1 {
-      margin: 0;
-      font-size: 22px;
-    }
-    .topbar p {
-      margin: 4px 0 0;
-      font-size: 13px;
-      opacity: 0.92;
-    }
+    .topbar h1 { margin: 0; font-size: 22px; }
+    .topbar p { margin: 4px 0 0; font-size: 13px; opacity: 0.92; }
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -60,7 +53,7 @@
     }
     .btn {
       display: inline-block;
-      padding: 9px 14px;
+      padding: 9px 13px;
       border-radius: 10px;
       border: 0;
       font-weight: 700;
@@ -68,10 +61,7 @@
       text-decoration: none;
       cursor: pointer;
     }
-    .btn-light {
-      background: #fff;
-      color: #4f46e5;
-    }
+    .btn-light { background: #fff; color: #4f46e5; }
     .btn-ghost {
       background: rgba(255, 255, 255, 0.18);
       color: #fff;
@@ -79,8 +69,8 @@
     }
     .status-bar {
       margin-top: 12px;
-      padding: 10px 14px;
-      background: rgba(255, 255, 255, 0.9);
+      padding: 11px 14px;
+      background: rgba(255, 255, 255, 0.94);
       border: 1px solid var(--border);
       border-radius: 12px;
       font-size: 13px;
@@ -90,11 +80,7 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-    .list {
-      margin-top: 16px;
-      display: grid;
-      gap: 12px;
-    }
+    .list { margin-top: 16px; display: grid; gap: 12px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -107,21 +93,13 @@
       gap: 12px;
       align-items: center;
     }
-    .med-title {
-      font-size: 17px;
-      font-weight: 700;
-      margin: 0;
-    }
-    .med-meta {
-      margin-top: 4px;
-      font-size: 13px;
-      color: var(--muted);
-    }
+    .med-title { font-size: 17px; font-weight: 700; margin: 0; }
+    .med-meta { margin-top: 4px; font-size: 13px; color: var(--muted); }
     .badge {
       display: inline-block;
       padding: 3px 9px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       margin-left: 8px;
       text-transform: uppercase;
@@ -129,19 +107,10 @@
     .badge-pending { background: #fef3c7; color: #92400e; }
     .badge-taken { background: #dcfce7; color: #166534; }
     .badge-not_taken { background: #fee2e2; color: #991b1b; }
-    .card-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .btn-taken {
-      background: var(--success);
-      color: #fff;
-    }
-    .btn-delete {
-      background: #fee2e2;
-      color: var(--danger);
-    }
+    .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-taken { background: var(--success); color: #fff; }
+    .btn-not-taken { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+    .btn-delete { background: #fee2e2; color: var(--danger); }
     .empty {
       background: #fff;
       border: 1px dashed #cbd5e1;
@@ -162,32 +131,33 @@
       <div class="actions">
         <a class="btn btn-light" href="/add-medicine">+ Add Medicine</a>
         <button class="btn btn-ghost" type="button" id="enablePushBtn">Enable Push</button>
+        <button class="btn btn-ghost" type="button" id="testSoundBtn">Test Sound</button>
         <a class="btn btn-ghost" href="/logout">Logout</a>
       </div>
     </div>
 
     <div class="status-bar">
-      <span id="pushStatusText">Push status: Tap anywhere or click Enable Push to subscribe.</span>
+      <span id="pushStatusText">Push status: Tap Enable Push to subscribe.</span>
       <span id="clockText"></span>
     </div>
 
     <div class="list">
       {% if medicines %}
         {% for med in medicines %}
+          {% set st = med.status or 'pending' %}
           <div class="card" data-med-id="{{ med.id }}">
             <div>
               <p class="med-title">
                 {{ med.name }}
-                <span class="badge badge-{{ med.status or 'pending' }}">{{ med.status or 'pending' }}</span>
+                <span class="badge badge-{{ st }}">{{ 'Not Taken' if st == 'not_taken' else st }}</span>
               </p>
               <div class="med-meta">
                 Time: <strong>{{ med.time or 'Anytime' }}</strong> • {{ med.notes or 'After Food' }}
               </div>
             </div>
             <div class="card-actions">
-              {% if med.status != 'taken' %}
-                <button class="btn btn-taken" type="button" onclick="setStatus({{ med.id }}, 'taken')">Mark Taken</button>
-              {% endif %}
+              <button class="btn btn-taken" type="button" onclick="setStatus({{ med.id }}, 'taken')">Taken</button>
+              <button class="btn btn-not-taken" type="button" onclick="setStatus({{ med.id }}, 'not_taken')">Not Taken</button>
               <button class="btn btn-delete" type="button" onclick="deleteMed({{ med.id }})">Delete</button>
             </div>
           </div>
@@ -205,7 +175,9 @@
       const statusText = document.getElementById("pushStatusText");
       const clockText = document.getElementById("clockText");
       const enablePushBtn = document.getElementById("enablePushBtn");
+      const testSoundBtn = document.getElementById("testSoundBtn");
       const alertedIds = new Set();
+      let audioCtx = null;
 
       function updateClock() {
         const now = new Date();
@@ -214,45 +186,76 @@
       updateClock();
       setInterval(updateClock, 15000);
 
+      function unlockAudio() {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume().catch(() => {});
+          }
+          return audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
       function playShortBeep() {
         try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtx) return;
-          const ctx = new AudioCtx();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = 880;
-          gain.gain.value = 0.08;
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start();
-          setTimeout(() => {
-            osc.stop();
-            ctx.close().catch(() => {});
-          }, 250);
+          const ctx = unlockAudio();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          const playTone = (freq, startOffset, duration) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now + startOffset);
+            gain.gain.setValueAtTime(0.001, now + startOffset);
+            gain.gain.exponentialRampToValueAtTime(0.25, now + startOffset + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + startOffset);
+            osc.stop(now + startOffset + duration + 0.02);
+          };
+
+          playTone(880, 0, 0.18);
+          playTone(1174, 0.22, 0.22);
         } catch (_) {}
       }
 
       window.setStatus = async function (medId, status) {
-        const res = await fetch(`/api/medicines/${medId}/status`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ status }),
-        });
-        if (res.ok) {
+        try {
+          const res = await fetch(`/api/medicines/${medId}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ status }),
+          });
+          if (!res.ok) {
+            alert(`Status update failed (${res.status})`);
+            return;
+          }
           location.reload();
+        } catch (err) {
+          alert("Network error while updating status.");
         }
       };
 
       window.deleteMed = async function (medId) {
-        const res = await fetch(`/api/medicines/${medId}/delete`, {
-          method: "POST",
-          credentials: "same-origin",
-        });
-        if (res.ok) {
+        try {
+          const res = await fetch(`/api/medicines/${medId}/delete`, {
+            method: "POST",
+            credentials: "same-origin",
+          });
+          if (!res.ok) {
+            alert(`Delete failed (${res.status})`);
+            return;
+          }
           location.reload();
+        } catch (err) {
+          alert("Network error while deleting.");
         }
       };
 
@@ -267,15 +270,14 @@
         return outputArray;
       }
 
-      async function registerPushSubscription() {
-        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-          statusText.textContent = "Push status: Not supported on this browser.";
-          return;
-        }
+      async function registerPushSubscription(forceResubscribe) {
+        unlockAudio();
 
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+          throw new Error("PushManager/SW not supported");
+        }
         if (!("Notification" in window)) {
-          statusText.textContent = "Push status: Notifications API unavailable.";
-          return;
+          throw new Error("Notification API unavailable");
         }
 
         let permission = Notification.permission;
@@ -283,8 +285,13 @@
           permission = await Notification.requestPermission();
         }
         if (permission !== "granted") {
-          statusText.textContent = `Push status: Permission ${permission}.`;
+          statusText.textContent = `Push status: Permission ${permission}`;
           return;
+        }
+
+        const swCheck = await fetch("/service-worker.js", { credentials: "same-origin" });
+        if (!swCheck.ok) {
+          throw new Error(`/service-worker.js HTTP ${swCheck.status}`);
         }
 
         const registration = await navigator.serviceWorker.register("/service-worker.js", {
@@ -292,22 +299,23 @@
         });
         await navigator.serviceWorker.ready;
 
-        const keyResponse = await fetch("/vapid-public-key", {
-          credentials: "same-origin",
-        });
+        const keyResponse = await fetch("/vapid-public-key", { credentials: "same-origin" });
         if (!keyResponse.ok) {
-          statusText.textContent = `Push status: VAPID key error (${keyResponse.status}).`;
-          return;
+          throw new Error(`/vapid-public-key HTTP ${keyResponse.status}`);
         }
 
         const keyData = await keyResponse.json();
         const publicKey = (keyData.publicKey || "").trim();
         if (!publicKey) {
-          statusText.textContent = "Push status: VAPID publicKey missing.";
-          return;
+          throw new Error("VAPID publicKey empty");
         }
 
         let subscription = await registration.pushManager.getSubscription();
+        if (forceResubscribe && subscription) {
+          await subscription.unsubscribe().catch(() => {});
+          subscription = null;
+        }
+
         if (!subscription) {
           subscription = await registration.pushManager.subscribe({
             userVisibleOnly: true,
@@ -323,28 +331,31 @@
         });
 
         if (!subResponse.ok) {
-          statusText.textContent = `Push status: Subscribe failed (${subResponse.status}).`;
-          return;
+          const txt = await subResponse.text();
+          throw new Error(`/subscribe HTTP ${subResponse.status}: ${txt.slice(0, 80)}`);
         }
 
         statusText.textContent = "Push status: Subscribed & ready for lock screen alerts.";
       }
 
-      function triggerRegisterOnce() {
-        registerPushSubscription().catch((err) => {
-          console.error("Push registration error:", err);
-          statusText.textContent = "Push status: Registration error.";
+      if (enablePushBtn) {
+        enablePushBtn.addEventListener("click", () => {
+          statusText.textContent = "Push status: Registering...";
+          registerPushSubscription(true).catch((err) => {
+            statusText.textContent = `Push status: ${err.message || "Registration error"}`;
+          });
         });
       }
 
-      if (enablePushBtn) {
-        enablePushBtn.addEventListener("click", triggerRegisterOnce);
+      if (testSoundBtn) {
+        testSoundBtn.addEventListener("click", () => {
+          playShortBeep();
+        });
       }
 
-      if (Notification.permission === "granted") {
-        window.addEventListener("load", triggerRegisterOnce, { once: true });
-      }
-      document.addEventListener("pointerdown", triggerRegisterOnce, { once: true });
+      document.addEventListener("pointerdown", () => {
+        unlockAudio();
+      }, { once: true });
 
       async function checkPendingMedicines() {
         try {
@@ -352,9 +363,7 @@
           if (!res.ok) return;
           const data = await res.json();
           const now = new Date();
-          const hh = String(now.getHours()).padStart(2, "0");
-          const mm = String(now.getMinutes()).padStart(2, "0");
-          const nowHM = `${hh}:${mm}`;
+          const nowHM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
           for (const med of (data.pending || [])) {
             const key = `${med.id}-${nowHM}`;
