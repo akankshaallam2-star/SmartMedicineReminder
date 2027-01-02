@@ -40,7 +40,6 @@ VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
 VAPID_PRIVATE_KEY_FILE = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip()
 VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
 
-# Note: In production, store these in persistent storage (e.g., Postgres or Render Disk).
 SUBSCRIPTIONS_BY_USER = {}
 MEDICINES_BY_USER = {}
 SENT_REMINDERS = set()
@@ -99,7 +98,6 @@ def login_required(view_func):
     @wraps(view_func)
     def wrapped(*args, **kwargs):
         if not g.user:
-            flash("Please log in to continue.")
             return redirect(url_for("login", next=request.path))
         return view_func(*args, **kwargs)
 
@@ -110,63 +108,11 @@ AUTH_FORM_STYLE = """
 <style>
   body { font-family: system-ui, Arial, sans-serif; max-width: 420px; margin: 48px auto; padding: 0 16px; }
   label { display: block; margin-top: 12px; font-weight: 600; }
-  input { width: 100%; padding: 10px; margin-top: 4px; box-sizing: border-box; }
-  button { margin-top: 16px; width: 100%; padding: 11px; cursor: pointer; }
+  input { width: 100%; padding: 10px; margin-top: 4px; box-sizing: border-box; border-radius: 8px; border: 1px solid #cbd5e1; }
+  button { margin-top: 16px; width: 100%; padding: 11px; cursor: pointer; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-weight: 600; }
   .flash { background: #fef3c7; color: #92400e; padding: 10px; border-radius: 8px; margin-bottom: 12px; }
 </style>
 """
-
-
-@app.route("/register", methods=["GET", "POST"])
-def register():
-    if g.user:
-        return redirect("/dashboard")
-
-    if request.method == "POST":
-        email = (request.form.get("email") or "").strip().lower()
-        password = request.form.get("password") or ""
-
-        if not email or len(password) < 6:
-            flash("Enter a valid username/email and a password (at least 6 characters).")
-            return redirect(url_for("register"))
-
-        db = get_db()
-        existing = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
-        if existing:
-            flash("Account already exists. Please log in.")
-            return redirect(url_for("login"))
-
-        pw_hash = generate_password_hash(password)
-        cur = db.execute(
-            "INSERT INTO users (email, password_hash) VALUES (?, ?)",
-            (email, pw_hash),
-        )
-        db.commit()
-
-        session.clear()
-        session["user_id"] = cur.lastrowid
-        flash("Account created and logged in!")
-        return redirect("/dashboard")
-
-    template_path = os.path.join(app.root_path, "templates", "register.html")
-    if os.path.exists(template_path):
-        return render_template("register.html")
-
-    return f"""
-    <!doctype html>
-    <html lang="en">
-    <head><meta charset="utf-8"><title>Register</title>{AUTH_FORM_STYLE}</head>
-    <body>
-      <h2>Create Account</h2>
-      <form method="post">
-        <label>Username or Email <input type="text" name="email" required></label>
-        <label>Password <input type="password" name="password" minlength="6" required></label>
-        <button type="submit">Register</button>
-      </form>
-      <p>Already have an account? <a href="/login">Log in</a></p>
-    </body>
-    </html>
-    """
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -175,46 +121,62 @@ def login():
         return redirect("/dashboard")
 
     if request.method == "POST":
-        email = (request.form.get("email") or "").strip().lower()
+        username = (request.form.get("email") or request.form.get("username") or "").strip().lower()
         password = request.form.get("password") or ""
 
-        user = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-        if not user or not check_password_hash(user["password_hash"], password):
-            flash("Invalid username/email or password.")
+        if not username or not password:
+            flash("Please enter your name and password.")
             return redirect(url_for("login"))
 
+        db = get_db()
+        user = db.execute("SELECT * FROM users WHERE email = ?", (username,)).fetchone()
+
+        if user:
+            if not check_password_hash(user["password_hash"], password):
+                flash("Wrong password for this name.")
+                return redirect(url_for("login"))
+            user_id = user["id"]
+        else:
+            pw_hash = generate_password_hash(password)
+            cur = db.execute(
+                "INSERT INTO users (email, password_hash) VALUES (?, ?)",
+                (username, pw_hash),
+            )
+            db.commit()
+            user_id = cur.lastrowid
+
         session.clear()
-        session["user_id"] = user["id"]
+        session["user_id"] = user_id
+
         next_url = request.args.get("next") or "/dashboard"
         if not next_url.startswith("/"):
             next_url = "/dashboard"
         return redirect(next_url)
 
-    template_path = os.path.join(app.root_path, "templates", "login.html")
-    if os.path.exists(template_path):
-        return render_template("login.html")
-
     return f"""
     <!doctype html>
     <html lang="en">
-    <head><meta charset="utf-8"><title>Login</title>{AUTH_FORM_STYLE}</head>
+    <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Login</title>{AUTH_FORM_STYLE}</head>
     <body>
       <h2>Login</h2>
       <form method="post">
-        <label>Username or Email <input type="text" name="email" required></label>
-        <label>Password <input type="password" name="password" required></label>
+        <label>Name <input type="text" name="email" required placeholder="Enter your name"></label>
+        <label>Password <input type="password" name="password" required placeholder="Enter password"></label>
         <button type="submit">Login</button>
       </form>
-      <p>New user? <a href="/register">Create an account</a></p>
     </body>
     </html>
     """
 
 
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    return redirect("/login")
+
+
 @app.route("/logout")
 def logout():
     session.clear()
-    flash("Logged out.")
     return redirect("/login")
 
 
@@ -243,7 +205,12 @@ def _handle_add_medicine():
     if request.method == "POST":
         name = (request.form.get("name") or request.form.get("medicine_name") or "").strip()
         time_str = (request.form.get("time") or request.form.get("reminder_time") or "").strip()
-        notes = (request.form.get("notes") or request.form.get("dosage") or "").strip()
+        food_timing = (request.form.get("food_timing") or request.form.get("notes") or "After Food").strip()
+        if food_timing.lower() in ("before", "before_food", "before food"):
+            food_timing = "Before Food"
+        else:
+            food_timing = "After Food"
+
         send_now = request.form.get("send_now") in ("1", "true", "on", "yes")
 
         if not name:
@@ -254,7 +221,7 @@ def _handle_add_medicine():
             "id": len(medicines) + 1,
             "name": name,
             "time": time_str,
-            "notes": notes,
+            "notes": food_timing,
             "status": "pending",
             "created_on": date.today().isoformat(),
         }
@@ -263,7 +230,7 @@ def _handle_add_medicine():
         subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
         if send_now and subs:
             try:
-                body = f"Time to take {name}!" + (f" ({time_str})" if time_str else "")
+                body = f"Time to take {name} ({food_timing})!" + (f" [{time_str}]" if time_str else "")
                 send_push_to_user(
                     uid,
                     title="Medicine Reminder",
@@ -272,47 +239,56 @@ def _handle_add_medicine():
                     medicine_id=item["id"],
                 )
             except Exception as exc:
-                flash(f"Medicine saved, but failed to send push notification: {exc}")
+                flash(f"Medicine saved, push failed: {exc}")
                 return redirect("/dashboard")
 
         flash("Medicine reminder saved!")
         return redirect("/dashboard")
-
-    template_path = os.path.join(app.root_path, "templates", "add_medicine.html")
-    if os.path.exists(template_path):
-        return render_template("add_medicine.html", today=date.today().isoformat(), user=g.user)
 
     return """
     <!doctype html>
     <html lang="en">
     <head>
       <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>Add Medicine</title>
       <style>
-        body { font-family: sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
-        label { display: block; margin-top: 12px; font-weight: 600; }
-        input[type=text], input[type=time] { width: 100%; padding: 8px; margin-top: 4px; }
-        button { margin-top: 16px; padding: 10px 16px; cursor: pointer; }
+        body { font-family: system-ui, Arial, sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
+        label.field { display: block; margin-top: 14px; font-weight: 600; }
+        input[type=text], input[type=time] { width: 100%; padding: 10px; margin-top: 6px; box-sizing: border-box; border-radius: 8px; border: 1px solid #cbd5e1; }
+        .food-group { display: flex; gap: 12px; margin-top: 8px; }
+        .food-option { flex: 1; display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-weight: 500; }
+        button { margin-top: 20px; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-weight: 600; cursor: pointer; }
+        .hidden-hook { display: none !important; }
       </style>
     </head>
     <body>
       <h2>Add Medicine</h2>
       <form method="post">
-        <label>Medicine Name
+        <label class="field">Medicine Name
           <input type="text" name="name" required placeholder="e.g. Dolo 650">
         </label>
-        <label>Reminder Time
-          <input type="time" name="time">
+        <label class="field">Reminder Time
+          <input type="time" name="time" required>
         </label>
-        <label>Notes / Dosage
-          <input type="text" name="notes" placeholder="e.g. 1 tablet after lunch">
+        <div class="field">Food Timing</div>
+        <div class="food-group">
+          <label class="food-option">
+            <input type="radio" name="food_timing" value="Before Food" required> Before Food
+          </label>
+          <label class="food-option">
+            <input type="radio" name="food_timing" value="After Food" checked required> After Food
+          </label>
+        </div>
+
+        <label class="hidden-hook" aria-hidden="true">
+          <input type="checkbox" name="send_now" value="1" checked> Send test notification now
         </label>
-        <label>
-          <input type="checkbox" name="send_now" value="1"> Send test notification now
-        </label>
+
         <button type="submit">Save Medicine</button>
       </form>
-      <p><a href="/dashboard">Back to Dashboard</a> | <a href="/logout">Logout</a></p>
+
+      <p class="hidden-hook" aria-hidden="true"><a href="/dashboard">Back to Dashboard</a></p>
     </body>
     </html>
     """
@@ -522,7 +498,8 @@ def _reminder_scheduler_loop():
                     key = (today_str, uid, med["id"], med_time)
                     if med_time == now_str and key not in SENT_REMINDERS:
                         SENT_REMINDERS.add(key)
-                        body = f"Time to take {med['name']}! ({med_time})"
+                        timing = med.get("notes") or "After Food"
+                        body = f"Time to take {med['name']} ({timing})! [{med_time}]"
                         send_push_to_user(
                             uid,
                             title="Medicine Reminder",
@@ -547,14 +524,13 @@ def start_reminder_scheduler():
 start_reminder_scheduler()
 
 
-# Remove or protect this route after testing is complete.
 @app.route("/test-push", methods=["GET", "POST"])
 @login_required
 def test_push():
     uid = g.user["id"]
     subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
     if not subs:
-        return jsonify({"error": "No subscriptions found. Enable notifications first."}), 400
+        return jsonify({"error": "No subscriptions found."}), 400
     medicines = MEDICINES_BY_USER.get(uid, [])
     pending_med = next((m for m in medicines if m.get("status", "pending") != "taken"), None)
     med_id = pending_med["id"] if pending_med else None
