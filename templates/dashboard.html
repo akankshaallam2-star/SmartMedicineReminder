@@ -161,7 +161,10 @@
     async function checkPendingAlarmLoop() {
       try {
         const res = await fetch("/api/medicines/pending", { cache: "no-store" });
-        if (!res.ok) return;
+        if (res.status === 401 || res.status === 403 || !res.ok) {
+          stopAlarmLoop();
+          return;
+        }
         const data = await res.json();
         const nowMs = Date.now();
 
@@ -177,13 +180,14 @@
         } else {
           stopAlarmLoop();
         }
-      } catch (_) {}
+      } catch (_) {
+        stopAlarmLoop();
+      }
     }
 
     async function setMedicineStatus(medId, status) {
       const idStr = String(medId);
 
-      // Immediately stop alarm on Taken or Not Taken
       stopAlarmLoop();
 
       if (status === "taken") {
