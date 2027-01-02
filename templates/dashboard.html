@@ -44,7 +44,6 @@
     {% endif %}
   {% endwith %}
 
-  <!-- Hidden notification hooks (kept functional, hidden from UI) -->
   <div class="hidden-hooks" aria-hidden="true">
     <button id="enable-notifications-btn" type="button">Enable Notifications</button>
     <button id="test-push-btn" type="button">Test Push</button>
@@ -78,6 +77,7 @@
   <script>
     let alarmTimer = null;
     let audioCtx = null;
+    let alarmEpoch = 0;
     const SNOOZE_MS = 5 * 60 * 1000;
 
     const TODAY_KEY = "{{ today }}";
@@ -101,7 +101,8 @@
     const takenByMed = loadJsonMap(TAKEN_STORAGE_KEY);
     const snoozeUntilByMed = loadJsonMap(SNOOZE_STORAGE_KEY);
 
-    function playAlarmBeep() {
+    function playAlarmBeep(epoch) {
+      if (epoch !== alarmEpoch) return;
       try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) return;
@@ -123,12 +124,14 @@
 
     function startAlarmLoop() {
       if (!alarmTimer) {
-        playAlarmBeep();
-        alarmTimer = setInterval(playAlarmBeep, 4000);
+        const epoch = alarmEpoch;
+        playAlarmBeep(epoch);
+        alarmTimer = setInterval(() => playAlarmBeep(epoch), 4000);
       }
     }
 
     function stopAlarmLoop() {
+      alarmEpoch += 1;
       if (alarmTimer) {
         clearInterval(alarmTimer);
         alarmTimer = null;
@@ -157,7 +160,7 @@
 
     async function checkPendingAlarmLoop() {
       try {
-        const res = await fetch("/api/medicines/pending");
+        const res = await fetch("/api/medicines/pending", { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
         const nowMs = Date.now();
@@ -180,19 +183,18 @@
     async function setMedicineStatus(medId, status) {
       const idStr = String(medId);
 
+      // Immediately stop alarm on Taken or Not Taken
+      stopAlarmLoop();
+
       if (status === "taken") {
         takenByMed[idStr] = true;
         delete snoozeUntilByMed[idStr];
-        saveJsonMap(TAKEN_STORAGE_KEY, takenByMed);
-        saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
-        stopAlarmLoop();
       } else if (status === "not_taken") {
         delete takenByMed[idStr];
         snoozeUntilByMed[idStr] = Date.now() + SNOOZE_MS;
-        saveJsonMap(TAKEN_STORAGE_KEY, takenByMed);
-        saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
-        stopAlarmLoop();
       }
+      saveJsonMap(TAKEN_STORAGE_KEY, takenByMed);
+      saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
 
       const badge = document.getElementById(`badge-${medId}`);
       if (badge) {
@@ -213,9 +215,8 @@
 
     async function deleteMedicine(medId) {
       const idStr = String(medId);
-      const res = await fetch(`/api/medicines/${medId}/delete`, {
-        method: "POST",
-      });
+      stopAlarmLoop();
+      const res = await fetch(`/api/medicines/${medId}/delete`, { method: "POST" });
       if (!res.ok) return;
 
       delete takenByMed[idStr];
