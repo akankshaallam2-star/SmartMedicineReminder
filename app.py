@@ -1,5 +1,5 @@
 import base64
-from datetime import date
+from datetime import datetime
 from functools import wraps
 import json
 import os
@@ -7,6 +7,8 @@ import sqlite3
 import tempfile
 import threading
 import time
+from zoneinfo import ZoneInfo
+
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
@@ -30,6 +32,8 @@ except ImportError:
     WebPushException = Exception
     webpush = None
 
+APP_TZ = ZoneInfo("Asia/Kolkata")
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "change-this-secret")
 
@@ -40,14 +44,17 @@ VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
 VAPID_PRIVATE_KEY_FILE = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip()
 VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
 
-SUBSCRIPTIONS_BY_USER = {}
 SENT_REMINDERS = set()
 _SCHEDULER_STARTED = False
 _SCHEDULER_LOCK = threading.Lock()
 
 
+def now_ist():
+    return datetime.now(APP_TZ)
+
+
 def open_db_connection():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -94,11 +101,53 @@ def init_db():
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            endpoint TEXT UNIQUE NOT NULL,
+            subscription_json TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
     conn.commit()
     conn.close()
 
 
 init_db()
+
+
+def get_user_subscriptions(user_id):
+    conn = open_db_connection()
+    try:
+        rows = conn.execute(
+            "SELECT id, endpoint, subscription_json FROM push_subscriptions WHERE user_id = ?",
+            (user_id,),
+        ).fetchall()
+        result = []
+        for r in rows:
+            try:
+                sub = json.loads(r["subscription_json"])
+                result.append((r["id"], sub))
+            except Exception:
+                pass
+        return result
+    finally:
+        conn.close()
+
+
+def delete_subscription_ids(sub_ids):
+    if not sub_ids:
+        return
+    conn = open_db_connection()
+    try:
+        placeholders = ",".join("?" for _ in sub_ids)
+        conn.execute(f"DELETE FROM push_subscriptions WHERE id IN ({placeholders})", sub_ids)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 @app.before_request
@@ -354,7 +403,7 @@ def dashboard():
     medicines = [dict(r) for r in rows]
     return render_template(
         "dashboard.html",
-        today=date.today().isoformat(),
+        today=now_ist().strftime("%Y-%m-%d"),
         medicines=medicines,
         user=g.user,
     )
@@ -378,7 +427,7 @@ def _handle_add_medicine():
             flash("Please enter a medicine name.")
             return redirect("/add-medicine")
 
-        today_str = date.today().isoformat()
+        today_str = now_ist().strftime("%Y-%m-%d")
         db = get_db()
         cur = db.execute(
             """
@@ -390,8 +439,7 @@ def _handle_add_medicine():
         db.commit()
         med_id = cur.lastrowid
 
-        subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
-        if send_now and subs:
+        if send_now and get_user_subscriptions(uid):
             try:
                 body = f"Time to take {name} ({food_timing})"
                 send_push_to_user(
@@ -484,7 +532,7 @@ def update_medicine_status(med_id):
     if not row:
         return jsonify({"error": "Medicine not found"}), 404
 
-    taken_at = time.strftime("%Y-%m-%d %H:%M:%S") if status == "taken" else None
+    taken_at = now_ist().strftime("%Y-%m-%d %H:%M:%S") if status == "taken" else None
     db.execute(
         "UPDATE medicines SET status = ?, taken_at = ? WHERE id = ? AND user_id = ?",
         (status, taken_at, med_id, uid),
@@ -549,10 +597,20 @@ def subscribe():
         return jsonify({"error": "Invalid subscription"}), 400
 
     uid = g.user["id"]
-    user_subs = SUBSCRIPTIONS_BY_USER.setdefault(uid, [])
-    existing = [s for s in user_subs if s.get("endpoint") != endpoint]
-    existing.append(data)
-    SUBSCRIPTIONS_BY_USER[uid] = existing
+    sub_json = json.dumps(data)
+    db = get_db()
+    existing = db.execute("SELECT id FROM push_subscriptions WHERE endpoint = ?", (endpoint,)).fetchone()
+    if existing:
+        db.execute(
+            "UPDATE push_subscriptions SET user_id = ?, subscription_json = ? WHERE id = ?",
+            (uid, sub_json, existing["id"]),
+        )
+    else:
+        db.execute(
+            "INSERT INTO push_subscriptions (user_id, endpoint, subscription_json) VALUES (?, ?, ?)",
+            (uid, endpoint, sub_json),
+        )
+    db.commit()
     return jsonify({"status": "subscribed"}), 201
 
 
@@ -622,7 +680,7 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
     if not webpush:
         raise RuntimeError("pywebpush missing")
 
-    subs = SUBSCRIPTIONS_BY_USER.get(user_id, [])
+    subs = get_user_subscriptions(user_id)
     if not subs:
         return []
 
@@ -636,10 +694,11 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
     }
     pem_path, is_temp = _resolve_vapid_private_key()
 
-    remaining = []
+    stale_ids = []
     errors = []
+    sent_count = 0
     try:
-        for sub in subs:
+        for sub_id, sub in subs:
             try:
                 webpush(
                     subscription_info=sub,
@@ -647,15 +706,14 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
                     vapid_private_key=pem_path,
                     vapid_claims=vapid_claims,
                 )
-                remaining.append(sub)
+                sent_count += 1
             except WebPushException as exc:
                 status = getattr(getattr(exc, "response", None), "status_code", None)
                 errors.append(f"WebPushException({status}): {exc}")
-                if status not in (403, 404, 410):
-                    remaining.append(sub)
+                if status in (404, 410):
+                    stale_ids.append(sub_id)
             except Exception as exc:
                 errors.append(f"{type(exc).__name__}: {exc}")
-                remaining.append(sub)
     finally:
         if is_temp:
             try:
@@ -663,8 +721,8 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
             except OSError:
                 pass
 
-    SUBSCRIPTIONS_BY_USER[user_id] = remaining
-    if errors and not remaining:
+    delete_subscription_ids(stale_ids)
+    if errors and sent_count == 0:
         raise RuntimeError(" | ".join(errors))
     return errors
 
@@ -672,8 +730,9 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
 def _reminder_scheduler_loop():
     while True:
         try:
-            now_str = time.strftime("%H:%M")
-            today_str = date.today().isoformat()
+            current = now_ist()
+            now_str = current.strftime("%H:%M")
+            today_str = current.strftime("%Y-%m-%d")
             conn = open_db_connection()
             try:
                 rows = conn.execute(
@@ -685,7 +744,7 @@ def _reminder_scheduler_loop():
 
             for med in rows:
                 uid = med["user_id"]
-                if not SUBSCRIPTIONS_BY_USER.get(uid):
+                if not get_user_subscriptions(uid):
                     continue
                 med_time = (med["time"] or "").strip()
                 key = (today_str, uid, med["id"], med_time)
@@ -702,7 +761,7 @@ def _reminder_scheduler_loop():
                     )
         except Exception as exc:
             print("Scheduler error:", exc)
-        time.sleep(30)
+        time.sleep(20)
 
 
 def start_reminder_scheduler():
@@ -721,7 +780,7 @@ start_reminder_scheduler()
 @login_required
 def test_push():
     uid = g.user["id"]
-    subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
+    subs = get_user_subscriptions(uid)
     if not subs:
         return jsonify({"error": "No subscriptions found."}), 400
     row = get_db().execute(
@@ -742,7 +801,7 @@ def test_push():
         return jsonify(
             {
                 "status": "sent",
-                "subscribers": len(SUBSCRIPTIONS_BY_USER.get(uid, [])),
+                "subscribers": len(get_user_subscriptions(uid)),
                 "medicine_id": med_id,
                 "errors": errors,
             }
