@@ -67,10 +67,10 @@
       color: #fff;
       background: rgba(15, 23, 42, 0.28);
     }
-    .btn.primary { background: #16a34a; }
-    .btn.warn { background: #d97706; }
-    .btn.danger { background: #dc2626; }
     .btn.light { background: #fff; color: #312e81; }
+    .hidden-tools {
+      display: none !important;
+    }
     .body {
       padding: 18px 22px;
     }
@@ -95,14 +95,6 @@
       align-items: center;
       gap: 12px;
       font-weight: 700;
-    }
-    .status-bar {
-      font-size: 13px;
-      color: #334155;
-      background: #f1f5f9;
-      padding: 10px 12px;
-      border-radius: 10px;
-      margin-bottom: 14px;
     }
     table {
       width: 100%;
@@ -145,9 +137,6 @@
         </div>
         <div class="actions">
           <a class="btn light" href="/add-medicine">+ Add Medicine</a>
-          <button class="btn primary" id="enablePushBtn" type="button">🔔 Enable Push</button>
-          <button class="btn warn" id="testSoundBtn" type="button">🔊 Test Sound</button>
-          <button class="btn danger" id="resetPushBtn" type="button">Reset Push</button>
           <a class="btn" href="/logout">Logout</a>
         </div>
       </div>
@@ -166,8 +155,12 @@
           <button class="btn light" type="button" onclick="dismissBanner()">Dismiss</button>
         </div>
 
-        <div id="pushStatusText" class="status-bar">
-          Status: Ready. Sound &amp; local reminder checker active.
+        <!-- Hidden background controls (kept in DOM for compatibility) -->
+        <div class="hidden-tools" aria-hidden="true">
+          <button id="enablePushBtn" type="button">Enable Push</button>
+          <button id="testSoundBtn" type="button">Test Sound</button>
+          <button id="resetPushBtn" type="button">Reset Push</button>
+          <span id="pushStatusText"></span>
         </div>
 
         <table>
@@ -205,9 +198,11 @@
   <script>
     const TRIGGERED_KEY = "med_alerted_" + "{{ today }}";
     const alertedSet = new Set(JSON.parse(sessionStorage.getItem(TRIGGERED_KEY) || "[]"));
+    let audioUnlocked = false;
 
     function setStatusMsg(text) {
-      document.getElementById("pushStatusText").textContent = "Status: " + text;
+      const el = document.getElementById("pushStatusText");
+      if (el) el.textContent = "Status: " + text;
     }
 
     function dismissBanner() {
@@ -217,6 +212,19 @@
     function showBanner(text) {
       document.getElementById("liveBannerText").textContent = text;
       document.getElementById("liveBanner").style.display = "flex";
+    }
+
+    function unlockAudioOnce() {
+      if (audioUnlocked) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
+        audioUnlocked = true;
+        setTimeout(() => ctx.close().catch(() => {}), 200);
+      } catch (_) {}
     }
 
     function playReminderBeep() {
@@ -246,9 +254,6 @@
       showBanner(`${title}: ${body}`);
       playReminderBeep();
       if (!("Notification" in window)) return;
-      if (Notification.permission === "default") {
-        await Notification.requestPermission();
-      }
       if (Notification.permission === "granted") {
         try {
           const reg = await navigator.serviceWorker.getRegistration();
@@ -262,7 +267,9 @@
             return;
           }
         } catch (_) {}
-        new Notification(title, { body });
+        try {
+          new Notification(title, { body });
+        } catch (_) {}
       }
     }
 
@@ -275,22 +282,12 @@
 
     async function enablePush() {
       try {
-        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-          await showLocalReminderNotification("Fallback Alert", "Push unsupported; local sound enabled.");
-          return;
-        }
-        const perm = await Notification.requestPermission();
-        if (perm !== "granted") {
-          setStatusMsg("Notification permission denied. Sound banner still works.");
-          return;
-        }
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+        if (Notification.permission !== "granted") return;
         const reg = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
         const keyRes = await fetch("/vapid-public-key");
         const keyData = await keyRes.json();
-        if (!keyData.publicKey) {
-          setStatusMsg("VAPID public key missing on server.");
-          return;
-        }
+        if (!keyData.publicKey) return;
         const sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
@@ -301,20 +298,17 @@
           body: JSON.stringify(sub)
         });
         if (saveRes.ok) {
-          setStatusMsg("Subscribed! (Note: if server returns 403 VAPID mismatch, local sound fallback still triggers.)");
-          playReminderBeep();
-        } else {
-          setStatusMsg("Subscription save failed.");
+          setStatusMsg("Subscribed");
         }
-      } catch (err) {
-        setStatusMsg("Push error: " + err.message);
-      }
+      } catch (_) {}
     }
 
     async function resetPush() {
-      const res = await fetch("/reset-push", { method: "POST" });
-      const data = await res.json();
-      setStatusMsg("Cleared subscriptions: " + (data.deleted ?? 0));
+      try {
+        const res = await fetch("/reset-push", { method: "POST" });
+        const data = await res.json();
+        setStatusMsg("Cleared: " + (data.deleted ?? 0));
+      } catch (_) {}
     }
 
     async function setStatus(id, status) {
@@ -370,8 +364,16 @@
       showLocalReminderNotification("Medicine Reminder", "Test sound & notification!");
     });
 
+    document.addEventListener("pointerdown", unlockAudioOnce, { once: true });
+
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch(() => {});
+      navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
+        .then(() => {
+          if (Notification.permission === "granted") {
+            enablePush();
+          }
+        })
+        .catch(() => {});
     }
 
     checkDueReminders();
