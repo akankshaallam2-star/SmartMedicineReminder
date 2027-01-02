@@ -230,7 +230,7 @@ def _handle_add_medicine():
         subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
         if send_now and subs:
             try:
-                body = f"Time to take {name} ({food_timing})!" + (f" [{time_str}]" if time_str else "")
+                body = f"Time to take {name} ({food_timing})"
                 send_push_to_user(
                     uid,
                     title="Medicine Reminder",
@@ -498,8 +498,8 @@ def _reminder_scheduler_loop():
                     key = (today_str, uid, med["id"], med_time)
                     if med_time == now_str and key not in SENT_REMINDERS:
                         SENT_REMINDERS.add(key)
-                        timing = med.get("notes") or "After Food"
-                        body = f"Time to take {med['name']} ({timing})! [{med_time}]"
+                        timing = (med.get("notes") or "After Food").strip()
+                        body = f"Time to take {med['name']} ({timing})"
                         send_push_to_user(
                             uid,
                             title="Medicine Reminder",
@@ -534,11 +534,13 @@ def test_push():
     medicines = MEDICINES_BY_USER.get(uid, [])
     pending_med = next((m for m in medicines if m.get("status", "pending") != "taken"), None)
     med_id = pending_med["id"] if pending_med else None
+    timing = (pending_med.get("notes") or "After Food").strip() if pending_med else "After Food"
+    med_name = pending_med["name"] if pending_med else "medicine"
     try:
         errors = send_push_to_user(
             uid,
             title="Medicine Reminder",
-            body="Time to take your medicine!",
+            body=f"Time to take {med_name} ({timing})",
             url="/dashboard",
             medicine_id=med_id,
         )
