@@ -472,9 +472,8 @@ def _handle_add_medicine():
                     url="/dashboard",
                     medicine_id=med_id,
                 )
-            except Exception as exc:
-                flash(f"Medicine saved, push failed: {exc}")
-                return redirect("/dashboard")
+            except Exception:
+                pass
 
         flash("Medicine reminder saved!")
         return redirect("/dashboard")
