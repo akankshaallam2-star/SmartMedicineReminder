@@ -3,490 +3,371 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Medicine Dashboard</title>
+  <meta name="theme-color" content="#4f46e5">
+  <title>Medicine Reminder Dashboard</title>
   <link rel="manifest" href="/manifest.json">
   <style>
     :root {
-      --bg-grad: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 45%, #ecfeff 100%);
-      --card-bg: rgba(255, 255, 255, 0.92);
+      --bg: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 50%, #ecfeff 100%);
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --accent: #7c3aed;
+      --success: #16a34a;
+      --danger: #dc2626;
       --border: #e2e8f0;
-      --ink: #0f172a;
-      --muted: #475569;
     }
-
+    * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, Arial, sans-serif;
-      max-width: 820px;
-      margin: 28px auto;
-      padding: 0 16px 40px;
-      background: var(--bg-grad);
+      margin: 0;
       min-height: 100vh;
-      color: var(--ink);
+      font-family: system-ui, -apple-system, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 14px 48px;
     }
-
-    header {
-      background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 50%, #ec4899 100%);
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .topbar {
+      background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 55%, #ec4899 100%);
       color: #fff;
       padding: 20px 22px;
-      border-radius: 18px;
-      box-shadow: 0 12px 28px rgba(79, 70, 229, 0.22);
+      border-radius: 20px;
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
+      gap: 12px;
       align-items: center;
-      gap: 14px;
-      margin-bottom: 20px;
+      justify-content: space-between;
+      box-shadow: 0 14px 32px rgba(79, 70, 229, 0.2);
     }
-
-    header h2 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
-    header .meta { color: rgba(255, 255, 255, 0.9); font-size: 14px; margin-top: 5px; }
-
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-    .actions a {
+    .topbar h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+    .topbar p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      opacity: 0.92;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-block;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 0;
+      font-weight: 700;
+      font-size: 13px;
       text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-light {
       background: #fff;
       color: #4f46e5;
-      padding: 10px 15px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 700;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
     }
-    .actions a.secondary {
+    .btn-ghost {
       background: rgba(255, 255, 255, 0.18);
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.35);
-      box-shadow: none;
     }
-
-    .flash {
-      background: linear-gradient(90deg, #fef3c7, #fde68a);
-      color: #78350f;
-      border-left: 5px solid #f59e0b;
-      padding: 12px 16px;
-      border-radius: 12px;
-      margin-bottom: 16px;
-      font-weight: 600;
-    }
-
-    .card {
-      background: var(--card-bg);
-      backdrop-filter: blur(8px);
+    .status-bar {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.9);
       border: 1px solid var(--border);
-      border-left: 6px solid #6366f1;
+      border-radius: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .list {
+      margin-top: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
       border-radius: 16px;
       padding: 16px 18px;
-      margin-bottom: 12px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
+      gap: 12px;
       align-items: center;
-      gap: 14px;
-      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
     }
-
-    .card.is-taken {
-      border-left-color: #16a34a;
-      background: linear-gradient(90deg, rgba(220, 252, 231, 0.65) 0%, rgba(255, 255, 255, 0.95) 45%);
+    .med-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0;
     }
-
-    .card.is-alert {
-      border-left-color: #ef4444;
-      background: linear-gradient(90deg, rgba(254, 226, 226, 0.55) 0%, rgba(255, 255, 255, 0.95) 45%);
+    .med-meta {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
     }
-
-    .med-title { font-size: 18px; font-weight: 700; color: #0f172a; }
-    .meta { color: var(--muted); font-size: 14px; margin-top: 6px; }
-
-    .snooze-text {
-      color: #c2410c;
-      background: #ffedd5;
-      padding: 2px 8px;
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      margin-left: 6px;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
+      margin-left: 8px;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-left: 6px;
     }
-
-    .status-pending, .status-not_taken { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
-    .status-taken { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-
-    .controls { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
-    .controls button { padding: 9px 14px; border: 0; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; }
-    .btn-taken { background: linear-gradient(135deg, #22c55e, #15803d); color: #fff; }
-    .btn-not-taken { background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; line-height: 1.25; text-align: center; }
-    .btn-not-taken small { display: block; font-size: 11px; font-weight: 600; opacity: 0.96; }
-    .btn-delete { background: linear-gradient(135deg, #475569, #1e293b); color: #fff; }
-    .hidden-hooks { display: none !important; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-taken { background: #dcfce7; color: #166534; }
+    .badge-not_taken { background: #fee2e2; color: #991b1b; }
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-taken {
+      background: var(--success);
+      color: #fff;
+    }
+    .btn-delete {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+    .empty {
+      background: #fff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h2>💊 Medicine Reminders</h2>
-      <div class="meta">Date: {{ today }} · {{ user.email }}</div>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1>💊 Medicine Reminder</h1>
+        <p>{{ user.email if user else '' }} • Today: {{ today }}</p>
+      </div>
+      <div class="actions">
+        <a class="btn btn-light" href="/add-medicine">+ Add Medicine</a>
+        <button class="btn btn-ghost" type="button" id="enablePushBtn">Enable Push</button>
+        <a class="btn btn-ghost" href="/logout">Logout</a>
+      </div>
     </div>
-    <div class="actions">
-      <a href="/add-medicine">+ Add Medicine</a>
-      <a href="/logout" class="secondary">Logout</a>
+
+    <div class="status-bar">
+      <span id="pushStatusText">Push status: Tap anywhere or click Enable Push to subscribe.</span>
+      <span id="clockText"></span>
     </div>
-  </header>
 
-  {% with messages = get_flashed_messages() %}
-    {% if messages %}
-      {% for msg in messages %}
-        <div class="flash">{{ msg }}</div>
-      {% endfor %}
-    {% endif %}
-  {% endwith %}
-
-  <div class="hidden-hooks" aria-hidden="true">
-    <button id="enable-notifications-btn" type="button">Enable Notifications</button>
-    <button id="test-push-btn" type="button">Test Push</button>
+    <div class="list">
+      {% if medicines %}
+        {% for med in medicines %}
+          <div class="card" data-med-id="{{ med.id }}">
+            <div>
+              <p class="med-title">
+                {{ med.name }}
+                <span class="badge badge-{{ med.status or 'pending' }}">{{ med.status or 'pending' }}</span>
+              </p>
+              <div class="med-meta">
+                Time: <strong>{{ med.time or 'Anytime' }}</strong> • {{ med.notes or 'After Food' }}
+              </div>
+            </div>
+            <div class="card-actions">
+              {% if med.status != 'taken' %}
+                <button class="btn btn-taken" type="button" onclick="setStatus({{ med.id }}, 'taken')">Mark Taken</button>
+              {% endif %}
+              <button class="btn btn-delete" type="button" onclick="deleteMed({{ med.id }})">Delete</button>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty">
+          No medicines added yet. Click <strong>+ Add Medicine</strong> to schedule one.
+        </div>
+      {% endif %}
+    </div>
   </div>
 
-  {% if medicines %}
-    {% for med in medicines %}
-      {% set st = med.status or 'pending' %}
-      <div class="card {% if st == 'taken' %}is-taken{% else %}is-alert{% endif %}"
-           id="med-card-{{ med.id }}"
-           data-med-id="{{ med.id }}"
-           data-status="{{ st }}">
-        <div>
-          <span class="med-title">{{ med.name }}</span>
-          <span id="badge-{{ med.id }}" class="badge status-{{ st }}">{{ st.replace('_', ' ') }}</span>
-          <div class="meta">
-            {% if med.time %}⏰ Time: <strong>{{ med.time }}</strong>{% endif %}
-            {% if med.notes %} · 🍽️ {{ med.notes }}{% endif %}
-            <span id="snooze-label-{{ med.id }}" class="snooze-text" style="display:none;"></span>
-          </div>
-        </div>
-        <div class="controls">
-          <button type="button" class="btn-taken" onclick="setMedicineStatus({{ med.id }}, 'taken')">Taken</button>
-          <button type="button" class="btn-not-taken" onclick="setMedicineStatus({{ med.id }}, 'not_taken')">
-            Not Taken
-            <small>Snooze after 5 minutes</small>
-          </button>
-          <button type="button" class="btn-delete" onclick="deleteMedicine({{ med.id }})">Delete</button>
-        </div>
-      </div>
-    {% endfor %}
-  {% else %}
-    <div id="empty-state" class="card">
-      <div>✨ No medicines added yet. Click <strong>+ Add Medicine</strong> to schedule one.</div>
-    </div>
-  {% endif %}
-
   <script>
-    let alarmTimer = null;
-    let audioCtx = null;
-    let alarmEpoch = 0;
-    const SNOOZE_MS = 5 * 60 * 1000;
+    (function () {
+      const statusText = document.getElementById("pushStatusText");
+      const clockText = document.getElementById("clockText");
+      const enablePushBtn = document.getElementById("enablePushBtn");
+      const alertedIds = new Set();
 
-    const TODAY_KEY = "{{ today }}";
-    const SNOOZE_STORAGE_KEY = `med_snooze_${TODAY_KEY}_{{ user.id }}`;
-    const alarmChannel = ("BroadcastChannel" in window)
-      ? new BroadcastChannel(`med_alarm_sync_{{ user.id }}`)
-      : null;
-
-    function loadJsonMap(key) {
-      try {
-        return JSON.parse(localStorage.getItem(key) || "{}");
-      } catch (_) {
-        return {};
+      function updateClock() {
+        const now = new Date();
+        clockText.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       }
-    }
+      updateClock();
+      setInterval(updateClock, 15000);
 
-    function saveJsonMap(key, obj) {
-      try {
-        localStorage.setItem(key, JSON.stringify(obj));
-      } catch (_) {}
-    }
-
-    const snoozeUntilByMed = loadJsonMap(SNOOZE_STORAGE_KEY);
-
-    function playAlarmBeep(epoch) {
-      if (epoch !== alarmEpoch) return;
-      try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!audioCtx) audioCtx = new AudioContextClass();
-        if (audioCtx.state === "suspended") {
-          audioCtx.resume().catch(() => {});
-        }
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = 880;
-        gain.gain.value = 0.12;
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.45);
-      } catch (_) {}
-    }
-
-    function startAlarmLoop() {
-      if (!alarmTimer) {
-        const epoch = alarmEpoch;
-        playAlarmBeep(epoch);
-        alarmTimer = setInterval(() => playAlarmBeep(epoch), 4000);
-      }
-    }
-
-    function stopAlarmLoop() {
-      alarmEpoch += 1;
-      if (alarmTimer) {
-        clearInterval(alarmTimer);
-        alarmTimer = null;
-      }
-    }
-
-    function isTimeDue(medTime) {
-      if (!medTime) return false;
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      return `${hh}:${mm}` >= medTime;
-    }
-
-    function applyCardTheme(medId, status) {
-      const card = document.getElementById(`med-card-${medId}`);
-      if (!card) return;
-      card.setAttribute("data-status", status);
-      card.classList.remove("is-taken", "is-alert");
-      card.classList.add(status === "taken" ? "is-taken" : "is-alert");
-    }
-
-    function applyStatusToDom(medId, status, snoozeUntil = 0) {
-      const idStr = String(medId);
-      stopAlarmLoop();
-
-      if (status === "taken") {
-        delete snoozeUntilByMed[idStr];
-      } else if (status === "not_taken") {
-        snoozeUntilByMed[idStr] = snoozeUntil || (Date.now() + SNOOZE_MS);
-      }
-      saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
-
-      const badge = document.getElementById(`badge-${medId}`);
-      if (badge) {
-        badge.textContent = status.replace("_", " ");
-        badge.className = `badge status-${status}`;
-      }
-      applyCardTheme(medId, status);
-      updateSnoozeLabels();
-    }
-
-    function updateSnoozeLabels() {
-      const nowMs = Date.now();
-      document.querySelectorAll("[data-med-id]").forEach((card) => {
-        const medId = card.getAttribute("data-med-id");
-        const status = card.getAttribute("data-status") || "pending";
-        const label = document.getElementById(`snooze-label-${medId}`);
-        if (!label) return;
-
-        if (status === "taken") {
-          label.textContent = "";
-          label.style.display = "none";
-          return;
-        }
-
-        const snoozeEnd = Number(snoozeUntilByMed[String(medId)] || 0);
-        const remainingMs = snoozeEnd - nowMs;
-        if (remainingMs > 0) {
-          const totalSec = Math.ceil(remainingMs / 1000);
-          const mins = Math.floor(totalSec / 60);
-          const secs = String(totalSec % 60).padStart(2, "0");
-          label.textContent = `Snooze after 5 minutes (${mins}:${secs} left)`;
-          label.style.display = "inline-block";
-        } else {
-          label.textContent = "";
-          label.style.display = "none";
-        }
-      });
-    }
-
-    async function checkPendingAlarmLoop() {
-      updateSnoozeLabels();
-      try {
-        const res = await fetch("/api/medicines/pending", { cache: "no-store" });
-        if (res.status === 401 || res.status === 403 || !res.ok) {
-          stopAlarmLoop();
-          return;
-        }
-        const data = await res.json();
-        const pendingIds = new Set((data.pending || []).map((m) => String(m.id)));
-
-        document.querySelectorAll("[data-med-id]").forEach((card) => {
-          const medId = card.getAttribute("data-med-id");
-          if (!pendingIds.has(String(medId)) && card.getAttribute("data-status") !== "taken") {
-            const badge = document.getElementById(`badge-${medId}`);
-            if (badge) {
-              badge.textContent = "taken";
-              badge.className = "badge status-taken";
-            }
-            applyCardTheme(medId, "taken");
-          }
-        });
-
-        const nowMs = Date.now();
-        const activeDue = (data.pending || []).filter((m) => {
-          if (m.status === "taken") return false;
-          if (!isTimeDue(m.time)) return false;
-          const snoozeEnd = Number(snoozeUntilByMed[String(m.id)] || 0);
-          return nowMs >= snoozeEnd;
-        });
-
-        if (activeDue.length > 0) {
-          startAlarmLoop();
-        } else {
-          stopAlarmLoop();
-        }
-      } catch (_) {
-        stopAlarmLoop();
-      }
-    }
-
-    async function setMedicineStatus(medId, status) {
-      const snoozeUntil = status === "not_taken" ? Date.now() + SNOOZE_MS : 0;
-      applyStatusToDom(medId, status, snoozeUntil);
-
-      if (alarmChannel) {
-        alarmChannel.postMessage({ type: "status_changed", medId, status, snoozeUntil });
+      function playShortBeep() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = 880;
+          gain.gain.value = 0.08;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          setTimeout(() => {
+            osc.stop();
+            ctx.close().catch(() => {});
+          }, 250);
+        } catch (_) {}
       }
 
-      try {
-        await fetch(`/api/medicines/${medId}/status`, {
+      window.setStatus = async function (medId, status) {
+        const res = await fetch(`/api/medicines/${medId}/status`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
           body: JSON.stringify({ status }),
         });
-      } catch (_) {}
-
-      await checkPendingAlarmLoop();
-    }
-
-    async function deleteMedicine(medId) {
-      const idStr = String(medId);
-      stopAlarmLoop();
-      const res = await fetch(`/api/medicines/${medId}/delete`, { method: "POST" });
-      if (!res.ok) return;
-
-      delete snoozeUntilByMed[idStr];
-      saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
-
-      const card = document.getElementById(`med-card-${medId}`);
-      if (card) card.remove();
-
-      if (alarmChannel) {
-        alarmChannel.postMessage({ type: "deleted", medId });
-      }
-
-      if (!document.querySelector('[data-med-id]')) {
-        const emptyCard = document.createElement("div");
-        emptyCard.id = "empty-state";
-        emptyCard.className = "card";
-        emptyCard.innerHTML = '<div>✨ No medicines added yet. Click <strong>+ Add Medicine</strong> to schedule one.</div>';
-        document.body.appendChild(emptyCard);
-      }
-
-      await checkPendingAlarmLoop();
-    }
-
-    if (alarmChannel) {
-      alarmChannel.onmessage = (event) => {
-        const msg = event.data || {};
-        if (msg.type === "status_changed") {
-          applyStatusToDom(msg.medId, msg.status, msg.snoozeUntil || 0);
-          checkPendingAlarmLoop();
-        } else if (msg.type === "deleted") {
-          stopAlarmLoop();
-          delete snoozeUntilByMed[String(msg.medId)];
-          saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
-          document.getElementById(`med-card-${msg.medId}`)?.remove();
-          checkPendingAlarmLoop();
+        if (res.ok) {
+          location.reload();
         }
       };
-    }
 
-    window.addEventListener("storage", (e) => {
-      if (e.key === SNOOZE_STORAGE_KEY) {
-        Object.assign(snoozeUntilByMed, loadJsonMap(SNOOZE_STORAGE_KEY));
-        updateSnoozeLabels();
-        checkPendingAlarmLoop();
+      window.deleteMed = async function (medId) {
+        const res = await fetch(`/api/medicines/${medId}/delete`, {
+          method: "POST",
+          credentials: "same-origin",
+        });
+        if (res.ok) {
+          location.reload();
+        }
+      };
+
+      function urlBase64ToUint8Array(base64String) {
+        const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) {
+          outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
       }
-    });
 
-    function urlBase64ToUint8Array(base64String) {
-      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-      const rawData = window.atob(base64);
-      return Uint8Array.from([...rawData].map((ch) => ch.charCodeAt(0)));
-    }
+      async function registerPushSubscription() {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+          statusText.textContent = "Push status: Not supported on this browser.";
+          return;
+        }
 
-    async function subscribePush(requestIfNeeded = false) {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
-      if (Notification.permission === "denied") return;
+        if (!("Notification" in window)) {
+          statusText.textContent = "Push status: Notifications API unavailable.";
+          return;
+        }
 
-      const reg = await navigator.serviceWorker.register("/service-worker.js");
-      let permission = Notification.permission;
-      if (permission === "default" && requestIfNeeded) {
-        permission = await Notification.requestPermission();
+        let permission = Notification.permission;
+        if (permission === "default") {
+          permission = await Notification.requestPermission();
+        }
+        if (permission !== "granted") {
+          statusText.textContent = `Push status: Permission ${permission}.`;
+          return;
+        }
+
+        const registration = await navigator.serviceWorker.register("/service-worker.js", {
+          scope: "/",
+        });
+        await navigator.serviceWorker.ready;
+
+        const keyResponse = await fetch("/vapid-public-key", {
+          credentials: "same-origin",
+        });
+        if (!keyResponse.ok) {
+          statusText.textContent = `Push status: VAPID key error (${keyResponse.status}).`;
+          return;
+        }
+
+        const keyData = await keyResponse.json();
+        const publicKey = (keyData.publicKey || "").trim();
+        if (!publicKey) {
+          statusText.textContent = "Push status: VAPID publicKey missing.";
+          return;
+        }
+
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+          });
+        }
+
+        const subResponse = await fetch("/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(subscription.toJSON()),
+        });
+
+        if (!subResponse.ok) {
+          statusText.textContent = `Push status: Subscribe failed (${subResponse.status}).`;
+          return;
+        }
+
+        statusText.textContent = "Push status: Subscribed & ready for lock screen alerts.";
       }
-      if (permission !== "granted") return;
 
-      const keyRes = await fetch("/vapid-public-key");
-      if (!keyRes.ok) return;
-      const { publicKey } = await keyRes.json();
-
-      let sub = await reg.pushManager.getSubscription();
-      if (!sub) {
-        sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey),
+      function triggerRegisterOnce() {
+        registerPushSubscription().catch((err) => {
+          console.error("Push registration error:", err);
+          statusText.textContent = "Push status: Registration error.";
         });
       }
 
-      await fetch("/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(sub),
-      });
-    }
-
-    document.getElementById("enable-notifications-btn")?.addEventListener("click", () => {
-      subscribePush(true).catch(() => {});
-    });
-
-    document.getElementById("test-push-btn")?.addEventListener("click", () => {
-      fetch("/test-push", { method: "POST" }).catch(() => {});
-    });
-
-    document.addEventListener("click", () => {
-      if (audioCtx && audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
+      if (enablePushBtn) {
+        enablePushBtn.addEventListener("click", triggerRegisterOnce);
       }
-    }, { passive: true });
 
-    window.addEventListener("load", () => {
-      updateSnoozeLabels();
-      subscribePush(true).catch(() => {});
-      checkPendingAlarmLoop();
-      setInterval(updateSnoozeLabels, 1000);
-      setInterval(checkPendingAlarmLoop, 10000);
-    });
+      if (Notification.permission === "granted") {
+        window.addEventListener("load", triggerRegisterOnce, { once: true });
+      }
+      document.addEventListener("pointerdown", triggerRegisterOnce, { once: true });
+
+      async function checkPendingMedicines() {
+        try {
+          const res = await fetch("/api/medicines/pending", { credentials: "same-origin" });
+          if (!res.ok) return;
+          const data = await res.json();
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, "0");
+          const mm = String(now.getMinutes()).padStart(2, "0");
+          const nowHM = `${hh}:${mm}`;
+
+          for (const med of (data.pending || [])) {
+            const key = `${med.id}-${nowHM}`;
+            if (med.time === nowHM && !alertedIds.has(key)) {
+              alertedIds.add(key);
+              playShortBeep();
+            }
+          }
+        } catch (_) {}
+      }
+
+      setInterval(checkPendingMedicines, 20000);
+    })();
   </script>
 </body>
 </html>
