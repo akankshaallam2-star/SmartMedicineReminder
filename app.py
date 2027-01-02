@@ -121,13 +121,136 @@ def login_required(view_func):
     return wrapped
 
 
-AUTH_FORM_STYLE = """
+COLORFUL_PAGE_STYLE = """
 <style>
-  body { font-family: system-ui, Arial, sans-serif; max-width: 420px; margin: 48px auto; padding: 0 16px; }
-  label { display: block; margin-top: 12px; font-weight: 600; }
-  input { width: 100%; padding: 10px; margin-top: 4px; box-sizing: border-box; border-radius: 8px; border: 1px solid #cbd5e1; }
-  button { margin-top: 16px; width: 100%; padding: 11px; cursor: pointer; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-weight: 600; }
-  .flash { background: #fef3c7; color: #92400e; padding: 10px; border-radius: 8px; margin-bottom: 12px; }
+  :root {
+    --bg-grad: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 48%, #ecfeff 100%);
+  }
+  body {
+    font-family: system-ui, -apple-system, Arial, sans-serif;
+    min-height: 100vh;
+    margin: 0;
+    padding: 36px 16px;
+    box-sizing: border-box;
+    background: var(--bg-grad);
+    color: #0f172a;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .panel {
+    width: 100%;
+    max-width: 500px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 16px 38px rgba(79, 70, 229, 0.14);
+  }
+  .banner {
+    background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 52%, #ec4899 100%);
+    color: #fff;
+    padding: 22px 24px;
+  }
+  .banner h2 {
+    margin: 0;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+  .banner p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.9);
+  }
+  .content {
+    padding: 22px 24px 26px;
+  }
+  label.field {
+    display: block;
+    margin-top: 14px;
+    font-weight: 700;
+    font-size: 14px;
+    color: #1e293b;
+  }
+  label.field:first-child {
+    margin-top: 0;
+  }
+  input[type=text], input[type=password], input[type=time] {
+    width: 100%;
+    padding: 12px 14px;
+    margin-top: 6px;
+    box-sizing: border-box;
+    border-radius: 12px;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+    font-size: 15px;
+    color: #0f172a;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+  input:focus {
+    outline: none;
+    background: #fff;
+    border-color: #7c3aed;
+    box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.14);
+  }
+  .food-group {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .food-option {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 14px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    background: linear-gradient(135deg, #f8fafc, #eef2ff);
+    transition: border-color 0.15s ease, transform 0.12s ease;
+  }
+  .food-option:hover {
+    border-color: #7c3aed;
+    transform: translateY(-1px);
+  }
+  .food-option input[type=radio] {
+    accent-color: #7c3aed;
+    width: 17px;
+    height: 17px;
+    margin: 0;
+  }
+  button.primary-btn {
+    margin-top: 22px;
+    width: 100%;
+    padding: 13px 16px;
+    border: 0;
+    border-radius: 12px;
+    background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 55%, #ec4899 100%);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(124, 58, 237, 0.28);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  button.primary-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+  }
+  .flash {
+    background: linear-gradient(90deg, #fef3c7, #fde68a);
+    color: #78350f;
+    border-left: 5px solid #f59e0b;
+    padding: 11px 14px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .hidden-hook { display: none !important; }
 </style>
 """
 
@@ -170,17 +293,35 @@ def login():
             next_url = "/dashboard"
         return redirect(next_url)
 
+    flash_html = "".join(f'<div class="flash">{msg}</div>' for msg in request.args.getlist("msg"))
     return f"""
     <!doctype html>
     <html lang="en">
-    <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Login</title>{AUTH_FORM_STYLE}</head>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Login</title>
+      {COLORFUL_PAGE_STYLE}
+    </head>
     <body>
-      <h2>Login</h2>
-      <form method="post">
-        <label>Name <input type="text" name="email" required placeholder="Enter your name"></label>
-        <label>Password <input type="password" name="password" required placeholder="Enter password"></label>
-        <button type="submit">Login</button>
-      </form>
+      <div class="panel">
+        <div class="banner">
+          <h2>💊 Medicine Reminder</h2>
+          <p>Sign in with your name and password</p>
+        </div>
+        <div class="content">
+          {flash_html}
+          <form method="post">
+            <label class="field">Name
+              <input type="text" name="email" required placeholder="Enter your name">
+            </label>
+            <label class="field">Password
+              <input type="password" name="password" required placeholder="Enter password">
+            </label>
+            <button type="submit" class="primary-btn">Login</button>
+          </form>
+        </div>
+      </div>
     </body>
     </html>
     """
@@ -267,50 +408,49 @@ def _handle_add_medicine():
         flash("Medicine reminder saved!")
         return redirect("/dashboard")
 
-    return """
+    return f"""
     <!doctype html>
     <html lang="en">
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>Add Medicine</title>
-      <style>
-        body { font-family: system-ui, Arial, sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
-        label.field { display: block; margin-top: 14px; font-weight: 600; }
-        input[type=text], input[type=time] { width: 100%; padding: 10px; margin-top: 6px; box-sizing: border-box; border-radius: 8px; border: 1px solid #cbd5e1; }
-        .food-group { display: flex; gap: 12px; margin-top: 8px; }
-        .food-option { flex: 1; display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-weight: 500; }
-        button { margin-top: 20px; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font-weight: 600; cursor: pointer; }
-        .hidden-hook { display: none !important; }
-      </style>
+      {COLORFUL_PAGE_STYLE}
     </head>
     <body>
-      <h2>Add Medicine</h2>
-      <form method="post">
-        <label class="field">Medicine Name
-          <input type="text" name="name" required placeholder="e.g. Dolo 650">
-        </label>
-        <label class="field">Reminder Time
-          <input type="time" name="time" required>
-        </label>
-        <div class="field">Food Timing</div>
-        <div class="food-group">
-          <label class="food-option">
-            <input type="radio" name="food_timing" value="Before Food" required> Before Food
-          </label>
-          <label class="food-option">
-            <input type="radio" name="food_timing" value="After Food" checked required> After Food
-          </label>
+      <div class="panel">
+        <div class="banner">
+          <h2>➕ Add Medicine</h2>
+          <p>Schedule your reminder time and food timing</p>
         </div>
+        <div class="content">
+          <form method="post">
+            <label class="field">Medicine Name
+              <input type="text" name="name" required placeholder="e.g. Dolo 650">
+            </label>
+            <label class="field">Reminder Time
+              <input type="time" name="time" required>
+            </label>
+            <label class="field">Food Timing</label>
+            <div class="food-group">
+              <label class="food-option">
+                <input type="radio" name="food_timing" value="Before Food" required> 🍽️ Before Food
+              </label>
+              <label class="food-option">
+                <input type="radio" name="food_timing" value="After Food" checked required> ✅ After Food
+              </label>
+            </div>
 
-        <label class="hidden-hook" aria-hidden="true">
-          <input type="checkbox" name="send_now" value="1" checked> Send test notification now
-        </label>
+            <label class="hidden-hook" aria-hidden="true">
+              <input type="checkbox" name="send_now" value="1" checked> Send test notification now
+            </label>
 
-        <button type="submit">Save Medicine</button>
-      </form>
+            <button type="submit" class="primary-btn">Save Medicine</button>
+          </form>
 
-      <p class="hidden-hook" aria-hidden="true"><a href="/dashboard">Back to Dashboard</a></p>
+          <p class="hidden-hook" aria-hidden="true"><a href="/dashboard">Back to Dashboard</a></p>
+        </div>
+      </div>
     </body>
     </html>
     """
