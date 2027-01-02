@@ -3,56 +3,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#4f46e5">
   <title>Medicine Reminder Dashboard</title>
   <link rel="manifest" href="/manifest.json">
   <style>
     :root {
-      --bg: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 50%, #ecfeff 100%);
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --primary: #4f46e5;
-      --success: #16a34a;
-      --warning: #d97706;
-      --danger: #dc2626;
-      --border: #e2e8f0;
+      --bg-grad: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 48%, #ecfeff 100%);
     }
-    * { box-sizing: border-box; }
     body {
-      margin: 0;
-      min-height: 100vh;
       font-family: system-ui, -apple-system, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 20px 14px 48px;
+      margin: 0;
+      padding: 24px 14px 48px;
+      min-height: 100vh;
+      background: var(--bg-grad);
+      color: #0f172a;
     }
-    .container {
-      max-width: 740px;
+    .wrap {
+      max-width: 780px;
       margin: 0 auto;
     }
-    .topbar {
-      background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 55%, #ec4899 100%);
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      box-shadow: 0 14px 34px rgba(79, 70, 229, 0.12);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .header {
+      background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 52%, #ec4899 100%);
       color: #fff;
       padding: 20px 22px;
-      border-radius: 20px;
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
       justify-content: space-between;
-      box-shadow: 0 14px 32px rgba(79, 70, 229, 0.2);
+      align-items: center;
+      gap: 12px;
     }
-    .topbar h1 { margin: 0; font-size: 22px; }
-    .topbar p { margin: 4px 0 0; font-size: 13px; opacity: 0.92; }
+    .header h2 {
+      margin: 0;
+      font-size: 22px;
+    }
+    .header .sub {
+      font-size: 13px;
+      opacity: 0.92;
+      margin-top: 4px;
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      align-items: center;
     }
-    .btn {
-      display: inline-block;
+    .btn, button.btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       padding: 9px 13px;
       border-radius: 10px;
       border: 0;
@@ -60,323 +64,318 @@
       font-size: 13px;
       text-decoration: none;
       cursor: pointer;
-    }
-    .btn-light { background: #fff; color: #4f46e5; }
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.18);
       color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(15, 23, 42, 0.28);
+    }
+    .btn.primary { background: #16a34a; }
+    .btn.warn { background: #d97706; }
+    .btn.danger { background: #dc2626; }
+    .btn.light { background: #fff; color: #312e81; }
+    .body {
+      padding: 18px 22px;
+    }
+    .flash {
+      background: #fef3c7;
+      color: #78350f;
+      border-left: 5px solid #f59e0b;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .alert-banner {
+      display: none;
+      background: linear-gradient(90deg, #4f46e5, #ec4899);
+      color: #fff;
+      padding: 14px 16px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
     }
     .status-bar {
-      margin-top: 12px;
-      padding: 11px 14px;
-      background: rgba(255, 255, 255, 0.94);
-      border: 1px solid var(--border);
-      border-radius: 12px;
       font-size: 13px;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
+      color: #334155;
+      background: #f1f5f9;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 14px;
     }
-    .list { margin-top: 16px; display: grid; gap: 12px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px 18px;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 12px;
-      align-items: center;
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
     }
-    .med-title { font-size: 17px; font-weight: 700; margin: 0; }
-    .med-meta { margin-top: 4px; font-size: 13px; color: var(--muted); }
+    th, td {
+      text-align: left;
+      padding: 11px 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
     .badge {
       display: inline-block;
       padding: 3px 9px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
-      margin-left: 8px;
-      text-transform: uppercase;
     }
-    .badge-pending { background: #fef3c7; color: #92400e; }
-    .badge-taken { background: #dcfce7; color: #166534; }
-    .badge-not_taken { background: #fee2e2; color: #991b1b; }
-    .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .btn-taken { background: var(--success); color: #fff; }
-    .btn-not-taken { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
-    .btn-delete { background: #fee2e2; color: var(--danger); }
-    .empty {
-      background: #fff;
-      border: 1px dashed #cbd5e1;
-      border-radius: 16px;
-      padding: 28px;
-      text-align: center;
-      color: var(--muted);
+    .badge.pending { background: #fef3c7; color: #92400e; }
+    .badge.taken { background: #dcfce7; color: #166534; }
+    .badge.not_taken { background: #fee2e2; color: #991b1b; }
+    .row-actions button {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 0;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      margin-right: 4px;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="topbar">
-      <div>
-        <h1>💊 Medicine Reminder</h1>
-        <p>{{ user.email if user else '' }} • Today: {{ today }}</p>
-      </div>
-      <div class="actions">
-        <a class="btn btn-light" href="/add-medicine">+ Add Medicine</a>
-        <button class="btn btn-ghost" type="button" id="enablePushBtn">Enable Push</button>
-        <button class="btn btn-ghost" type="button" id="testSoundBtn">Test Sound</button>
-        <a class="btn btn-ghost" href="/logout">Logout</a>
-      </div>
-    </div>
-
-    <div class="status-bar">
-      <span id="pushStatusText">Push status: Tap Enable Push to subscribe.</span>
-      <span id="clockText"></span>
-    </div>
-
-    <div class="list">
-      {% if medicines %}
-        {% for med in medicines %}
-          {% set st = med.status or 'pending' %}
-          <div class="card" data-med-id="{{ med.id }}">
-            <div>
-              <p class="med-title">
-                {{ med.name }}
-                <span class="badge badge-{{ st }}">{{ 'Not Taken' if st == 'not_taken' else st }}</span>
-              </p>
-              <div class="med-meta">
-                Time: <strong>{{ med.time or 'Anytime' }}</strong> • {{ med.notes or 'After Food' }}
-              </div>
-            </div>
-            <div class="card-actions">
-              <button class="btn btn-taken" type="button" onclick="setStatus({{ med.id }}, 'taken')">Taken</button>
-              <button class="btn btn-not-taken" type="button" onclick="setStatus({{ med.id }}, 'not_taken')">Not Taken</button>
-              <button class="btn btn-delete" type="button" onclick="deleteMed({{ med.id }})">Delete</button>
-            </div>
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="empty">
-          No medicines added yet. Click <strong>+ Add Medicine</strong> to schedule one.
+  <div class="wrap">
+    <div class="card">
+      <div class="header">
+        <div>
+          <h2>💊 Medicine Reminder</h2>
+          <div class="sub">User: {{ user.email }} • Today (IST): {{ today }}</div>
         </div>
-      {% endif %}
+        <div class="actions">
+          <a class="btn light" href="/add-medicine">+ Add Medicine</a>
+          <button class="btn primary" id="enablePushBtn" type="button">🔔 Enable Push</button>
+          <button class="btn warn" id="testSoundBtn" type="button">🔊 Test Sound</button>
+          <button class="btn danger" id="resetPushBtn" type="button">Reset Push</button>
+          <a class="btn" href="/logout">Logout</a>
+        </div>
+      </div>
+
+      <div class="body">
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for msg in messages %}
+              <div class="flash">{{ msg }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div id="liveBanner" class="alert-banner">
+          <span id="liveBannerText">Medicine Reminder!</span>
+          <button class="btn light" type="button" onclick="dismissBanner()">Dismiss</button>
+        </div>
+
+        <div id="pushStatusText" class="status-bar">
+          Status: Ready. Sound &amp; local reminder checker active.
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Medicine</th>
+              <th>Time</th>
+              <th>Food</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in medicines %}
+              <tr>
+                <td><strong>{{ m.name }}</strong></td>
+                <td>{{ m.time or "-" }}</td>
+                <td>{{ m.notes }}</td>
+                <td><span class="badge {{ m.status }}">{{ m.status }}</span></td>
+                <td class="row-actions">
+                  <button style="background:#16a34a;color:#fff;" onclick="setStatus({{ m.id }}, 'taken')">Taken</button>
+                  <button style="background:#e2e8f0;color:#0f172a;" onclick="setStatus({{ m.id }}, 'pending')">Pending</button>
+                  <button style="background:#dc2626;color:#fff;" onclick="deleteMed({{ m.id }})">Delete</button>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5">No medicines added yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
   <script>
-    (function () {
-      const statusText = document.getElementById("pushStatusText");
-      const clockText = document.getElementById("clockText");
-      const enablePushBtn = document.getElementById("enablePushBtn");
-      const testSoundBtn = document.getElementById("testSoundBtn");
-      const alertedIds = new Set();
-      let audioCtx = null;
+    const TRIGGERED_KEY = "med_alerted_" + "{{ today }}";
+    const alertedSet = new Set(JSON.parse(sessionStorage.getItem(TRIGGERED_KEY) || "[]"));
 
-      function updateClock() {
-        const now = new Date();
-        clockText.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    function setStatusMsg(text) {
+      document.getElementById("pushStatusText").textContent = "Status: " + text;
+    }
+
+    function dismissBanner() {
+      document.getElementById("liveBanner").style.display = "none";
+    }
+
+    function showBanner(text) {
+      document.getElementById("liveBannerText").textContent = text;
+      document.getElementById("liveBanner").style.display = "flex";
+    }
+
+    function playReminderBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [880, 1046.5, 880];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.value = 0.22;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          const startAt = ctx.currentTime + idx * 0.28;
+          osc.start(startAt);
+          osc.stop(startAt + 0.22);
+        });
+        setTimeout(() => ctx.close().catch(() => {}), 1400);
+      } catch (err) {
+        console.log("Beep failed:", err);
       }
-      updateClock();
-      setInterval(updateClock, 15000);
+    }
 
-      function unlockAudio() {
+    async function showLocalReminderNotification(title, body) {
+      showBanner(`${title}: ${body}`);
+      playReminderBeep();
+      if (!("Notification" in window)) return;
+      if (Notification.permission === "default") {
+        await Notification.requestPermission();
+      }
+      if (Notification.permission === "granted") {
         try {
-          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContextClass) return null;
-          if (!audioCtx) audioCtx = new AudioContextClass();
-          if (audioCtx.state === "suspended") {
-            audioCtx.resume().catch(() => {});
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && reg.showNotification) {
+            await reg.showNotification(title, {
+              body,
+              icon: "/manifest.json",
+              vibrate: [200, 100, 200],
+              requireInteraction: true
+            });
+            return;
           }
-          return audioCtx;
-        } catch (_) {
-          return null;
-        }
-      }
-
-      function playShortBeep() {
-        try {
-          const ctx = unlockAudio();
-          if (!ctx) return;
-          const now = ctx.currentTime;
-
-          const playTone = (freq, startOffset, duration) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(freq, now + startOffset);
-            gain.gain.setValueAtTime(0.001, now + startOffset);
-            gain.gain.exponentialRampToValueAtTime(0.25, now + startOffset + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + startOffset);
-            osc.stop(now + startOffset + duration + 0.02);
-          };
-
-          playTone(880, 0, 0.18);
-          playTone(1174, 0.22, 0.22);
         } catch (_) {}
+        new Notification(title, { body });
       }
+    }
 
-      window.setStatus = async function (medId, status) {
-        try {
-          const res = await fetch(`/api/medicines/${medId}/status`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({ status }),
-          });
-          if (!res.ok) {
-            alert(`Status update failed (${res.status})`);
-            return;
-          }
-          location.reload();
-        } catch (err) {
-          alert("Network error while updating status.");
-        }
-      };
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = window.atob(base64);
+      return Uint8Array.from([...rawData].map((ch) => ch.charCodeAt(0)));
+    }
 
-      window.deleteMed = async function (medId) {
-        try {
-          const res = await fetch(`/api/medicines/${medId}/delete`, {
-            method: "POST",
-            credentials: "same-origin",
-          });
-          if (!res.ok) {
-            alert(`Delete failed (${res.status})`);
-            return;
-          }
-          location.reload();
-        } catch (err) {
-          alert("Network error while deleting.");
-        }
-      };
-
-      function urlBase64ToUint8Array(base64String) {
-        const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-        const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-        const rawData = window.atob(base64);
-        const outputArray = new Uint8Array(rawData.length);
-        for (let i = 0; i < rawData.length; ++i) {
-          outputArray[i] = rawData.charCodeAt(i);
-        }
-        return outputArray;
-      }
-
-      async function registerPushSubscription(forceResubscribe) {
-        unlockAudio();
-
+    async function enablePush() {
+      try {
         if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-          throw new Error("PushManager/SW not supported");
-        }
-        if (!("Notification" in window)) {
-          throw new Error("Notification API unavailable");
-        }
-
-        let permission = Notification.permission;
-        if (permission === "default") {
-          permission = await Notification.requestPermission();
-        }
-        if (permission !== "granted") {
-          statusText.textContent = `Push status: Permission ${permission}`;
+          await showLocalReminderNotification("Fallback Alert", "Push unsupported; local sound enabled.");
           return;
         }
-
-        const swCheck = await fetch("/service-worker.js", { credentials: "same-origin" });
-        if (!swCheck.ok) {
-          throw new Error(`/service-worker.js HTTP ${swCheck.status}`);
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          setStatusMsg("Notification permission denied. Sound banner still works.");
+          return;
         }
-
-        const registration = await navigator.serviceWorker.register("/service-worker.js", {
-          scope: "/",
+        const reg = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+        const keyRes = await fetch("/vapid-public-key");
+        const keyData = await keyRes.json();
+        if (!keyData.publicKey) {
+          setStatusMsg("VAPID public key missing on server.");
+          return;
+        }
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
         });
-        await navigator.serviceWorker.ready;
-
-        const keyResponse = await fetch("/vapid-public-key", { credentials: "same-origin" });
-        if (!keyResponse.ok) {
-          throw new Error(`/vapid-public-key HTTP ${keyResponse.status}`);
-        }
-
-        const keyData = await keyResponse.json();
-        const publicKey = (keyData.publicKey || "").trim();
-        if (!publicKey) {
-          throw new Error("VAPID publicKey empty");
-        }
-
-        let subscription = await registration.pushManager.getSubscription();
-        if (forceResubscribe && subscription) {
-          await subscription.unsubscribe().catch(() => {});
-          subscription = null;
-        }
-
-        if (!subscription) {
-          subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(publicKey),
-          });
-        }
-
-        const subResponse = await fetch("/subscribe", {
+        const saveRes = await fetch("/subscribe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify(subscription.toJSON()),
+          body: JSON.stringify(sub)
         });
-
-        if (!subResponse.ok) {
-          const txt = await subResponse.text();
-          throw new Error(`/subscribe HTTP ${subResponse.status}: ${txt.slice(0, 80)}`);
+        if (saveRes.ok) {
+          setStatusMsg("Subscribed! (Note: if server returns 403 VAPID mismatch, local sound fallback still triggers.)");
+          playReminderBeep();
+        } else {
+          setStatusMsg("Subscription save failed.");
         }
-
-        statusText.textContent = "Push status: Subscribed & ready for lock screen alerts.";
+      } catch (err) {
+        setStatusMsg("Push error: " + err.message);
       }
+    }
 
-      if (enablePushBtn) {
-        enablePushBtn.addEventListener("click", () => {
-          statusText.textContent = "Push status: Registering...";
-          registerPushSubscription(true).catch((err) => {
-            statusText.textContent = `Push status: ${err.message || "Registration error"}`;
-          });
-        });
-      }
+    async function resetPush() {
+      const res = await fetch("/reset-push", { method: "POST" });
+      const data = await res.json();
+      setStatusMsg("Cleared subscriptions: " + (data.deleted ?? 0));
+    }
 
-      if (testSoundBtn) {
-        testSoundBtn.addEventListener("click", () => {
-          playShortBeep();
-        });
-      }
+    async function setStatus(id, status) {
+      const res = await fetch(`/api/medicines/${id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) location.reload();
+    }
 
-      document.addEventListener("pointerdown", () => {
-        unlockAudio();
-      }, { once: true });
+    async function deleteMed(id) {
+      const res = await fetch(`/api/medicines/${id}/delete`, { method: "POST" });
+      if (res.ok) location.reload();
+    }
 
-      async function checkPendingMedicines() {
-        try {
-          const res = await fetch("/api/medicines/pending", { credentials: "same-origin" });
-          if (!res.ok) return;
-          const data = await res.json();
-          const now = new Date();
-          const nowHM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    function getNowISTHHMM() {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).formatToParts(new Date());
+      const h = parts.find((p) => p.type === "hour")?.value || "";
+      const m = parts.find((p) => p.type === "minute")?.value || "";
+      return `${h}:${m}`;
+    }
 
-          for (const med of (data.pending || [])) {
-            const key = `${med.id}-${nowHM}`;
-            if (med.time === nowHM && !alertedIds.has(key)) {
-              alertedIds.add(key);
-              playShortBeep();
-            }
+    async function checkDueReminders() {
+      try {
+        const res = await fetch("/api/medicines/pending");
+        if (!res.ok) return;
+        const data = await res.json();
+        const nowHHMM = getNowISTHHMM();
+        for (const med of (data.pending || [])) {
+          const medTime = (med.time || "").trim();
+          const key = `${med.id}_${medTime}_${nowHHMM}`;
+          if (medTime && medTime === nowHHMM && !alertedSet.has(key)) {
+            alertedSet.add(key);
+            sessionStorage.setItem(TRIGGERED_KEY, JSON.stringify([...alertedSet]));
+            await showLocalReminderNotification(
+              "Medicine Reminder",
+              `Time to take ${med.name} (${med.notes || "After Food"})`
+            );
           }
-        } catch (_) {}
-      }
+        }
+      } catch (_) {}
+    }
 
-      setInterval(checkPendingMedicines, 20000);
-    })();
+    document.getElementById("enablePushBtn").addEventListener("click", enablePush);
+    document.getElementById("resetPushBtn").addEventListener("click", resetPush);
+    document.getElementById("testSoundBtn").addEventListener("click", () => {
+      showLocalReminderNotification("Medicine Reminder", "Test sound & notification!");
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch(() => {});
+    }
+
+    checkDueReminders();
+    setInterval(checkDueReminders, 15000);
   </script>
 </body>
 </html>
