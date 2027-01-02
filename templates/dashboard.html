@@ -7,9 +7,8 @@
   <link rel="manifest" href="/manifest.json">
   <style>
     :root {
-      --bg-grad: radial-gradient(circle at top left, #e0e7ff 0%, #fce7f3 42%, #cffafe 100%);
-      --card-bg: rgba(255, 255, 255, 0.92);
-      --border: rgba(148, 163, 184, 0.25);
+      --bg-grad: radial-gradient(circle at 10% 10%, #e0e7ff 0%, #fae8ff 42%, #e0f2fe 100%);
+      --glass: rgba(255, 255, 255, 0.94);
     }
     * { box-sizing: border-box; }
     body {
@@ -21,21 +20,21 @@
       color: #0f172a;
     }
     .wrap {
-      max-width: 860px;
+      max-width: 900px;
       margin: 0 auto;
     }
     .card {
-      background: var(--card-bg);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      box-shadow: 0 22px 50px rgba(79, 70, 229, 0.14);
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      border-radius: 26px;
+      box-shadow: 0 24px 60px rgba(67, 56, 202, 0.16);
       overflow: hidden;
     }
     .header {
-      background: linear-gradient(125deg, #4338ca 0%, #7c3aed 48%, #ec4899 100%);
+      background: linear-gradient(125deg, #3730a3 0%, #7e22ce 50%, #db2777 100%);
       color: #fff;
-      padding: 24px 26px;
+      padding: 26px 28px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -44,12 +43,9 @@
     }
     .header h2 {
       margin: 0;
-      font-size: 24px;
+      font-size: 25px;
       font-weight: 800;
       letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 8px;
     }
     .header .sub {
       font-size: 13px;
@@ -66,7 +62,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 10px 16px;
+      padding: 10px 18px;
       border-radius: 999px;
       border: 0;
       font-weight: 700;
@@ -74,56 +70,45 @@
       text-decoration: none;
       cursor: pointer;
       color: #fff;
-      background: rgba(255, 255, 255, 0.2);
-      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      background: rgba(255, 255, 255, 0.22);
+      transition: transform 0.15s ease, background 0.15s ease;
     }
     .btn:hover {
       transform: translateY(-1px);
-      background: rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.32);
     }
     .btn.light {
-      background: #ffffff;
-      color: #4338ca;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+      background: #fff;
+      color: #3730a3;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
     }
     .hidden-tools {
       display: none !important;
     }
     .body {
-      padding: 22px 26px 28px;
+      padding: 24px 28px 30px;
     }
     .stats {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      gap: 14px;
       margin-bottom: 18px;
     }
     .stat-pill {
-      border-radius: 16px;
-      padding: 12px 16px;
+      border-radius: 18px;
+      padding: 14px 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-weight: 700;
-      font-size: 13px;
-      border: 1px solid rgba(255, 255, 255, 0.7);
+      font-size: 13.5px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
     }
-    .stat-pill.pending {
-      background: linear-gradient(135deg, #fffbeb, #fef3c7);
-      color: #92400e;
-    }
-    .stat-pill.taken {
-      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
-      color: #065f46;
-    }
-    .stat-pill.missed {
-      background: linear-gradient(135deg, #fff1f2, #ffe4e6);
-      color: #9f1239;
-    }
-    .stat-pill strong {
-      font-size: 20px;
-      font-weight: 800;
-    }
+    .stat-pill.pending { background: linear-gradient(135deg, #fffbeb, #fef3c7); color: #92400e; }
+    .stat-pill.taken { background: linear-gradient(135deg, #ecfdf5, #d1fae5); color: #065f46; }
+    .stat-pill.missed { background: linear-gradient(135deg, #fff1f2, #ffe4e6); color: #9f1239; }
+    .stat-pill strong { font-size: 22px; font-weight: 800; }
+
     .flash {
       background: linear-gradient(90deg, #fef3c7 0%, #fde68a 100%);
       color: #78350f;
@@ -133,33 +118,31 @@
       margin-bottom: 16px;
       font-weight: 600;
       font-size: 14px;
-      box-shadow: 0 6px 16px rgba(245, 158, 11, 0.14);
     }
     .alert-banner {
       display: none;
-      background: linear-gradient(95deg, #4f46e5, #9333ea, #ec4899);
+      background: linear-gradient(95deg, #3730a3, #9333ea, #ec4899);
       color: #fff;
-      padding: 14px 18px;
-      border-radius: 16px;
-      margin-bottom: 16px;
+      padding: 15px 20px;
+      border-radius: 18px;
+      margin-bottom: 18px;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
       font-weight: 700;
-      box-shadow: 0 10px 24px rgba(147, 51, 234, 0.25);
+      box-shadow: 0 12px 28px rgba(147, 51, 234, 0.28);
     }
     .table-wrap {
       overflow-x: auto;
-      border-radius: 18px;
+      border-radius: 20px;
       background: #fff;
       border: 1px solid #eef2ff;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+      padding: 8px 12px 14px;
     }
     table {
       width: 100%;
       border-collapse: separate;
-      border-spacing: 0 8px;
-      padding: 6px 10px 12px;
+      border-spacing: 0 10px;
       font-size: 14px;
     }
     th {
@@ -177,23 +160,17 @@
     }
     tbody tr.med-row:hover {
       transform: translateY(-1px);
-      box-shadow: 0 8px 18px rgba(79, 70, 229, 0.08);
+      box-shadow: 0 10px 22px rgba(79, 70, 229, 0.09);
     }
-    tbody tr.med-row.status-pending {
-      background: linear-gradient(90deg, #fffbeb 0%, #ffffff 70%);
-    }
-    tbody tr.med-row.status-taken {
-      background: linear-gradient(90deg, #ecfdf5 0%, #ffffff 70%);
-    }
-    tbody tr.med-row.status-not_taken {
-      background: linear-gradient(90deg, #fff1f2 0%, #ffffff 70%);
-    }
+    tbody tr.med-row.status-pending { background: linear-gradient(90deg, #fffbeb 0%, #ffffff 72%); }
+    tbody tr.med-row.status-taken { background: linear-gradient(90deg, #ecfdf5 0%, #ffffff 72%); }
+    tbody tr.med-row.status-not_taken { background: linear-gradient(90deg, #fff1f2 0%, #ffffff 72%); }
     td {
-      padding: 13px 12px;
+      padding: 14px 12px;
       vertical-align: middle;
     }
-    td:first-child { border-radius: 14px 0 0 14px; }
-    td:last-child { border-radius: 0 14px 14px 0; }
+    td:first-child { border-radius: 16px 0 0 16px; }
+    td:last-child { border-radius: 0 16px 16px 0; }
     .time-chip {
       display: inline-block;
       padding: 4px 10px;
@@ -225,10 +202,18 @@
     .badge.pending { background: #fef3c7; color: #92400e; }
     .badge.taken { background: #d1fae5; color: #065f46; }
     .badge.not_taken { background: #ffe4e6; color: #9f1239; }
+    .snooze-tag {
+      display: block;
+      margin-top: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #be123c;
+    }
     .row-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      align-items: center;
     }
     .row-actions button {
       padding: 7px 12px;
@@ -249,7 +234,7 @@
     .btn-delete { background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff; }
     .empty-state {
       text-align: center;
-      padding: 28px 16px;
+      padding: 30px 16px;
       color: #64748b;
       font-weight: 600;
     }
@@ -297,7 +282,7 @@
             <strong>{{ medicines | selectattr('status', 'equalto', 'taken') | list | length }}</strong>
           </div>
           <div class="stat-pill missed">
-            <span>🔁 Not Taken</span>
+            <span>⏰ After 5 Mins Snooze</span>
             <strong>{{ medicines | selectattr('status', 'equalto', 'not_taken') | list | length }}</strong>
           </div>
         </div>
@@ -327,10 +312,13 @@
                   <td><strong>{{ m.name }}</strong></td>
                   <td><span class="time-chip">{{ m.time or "-" }}</span></td>
                   <td><span class="food-chip">{{ m.notes }}</span></td>
-                  <td><span class="badge {{ m.status }}">{{ m.status.replace('_', ' ') }}</span></td>
+                  <td>
+                    <span class="badge {{ m.status }}">{{ "Not Taken" if m.status == "not_taken" else m.status }}</span>
+                    <span class="snooze-tag" id="snooze-label-{{ m.id }}">{% if m.status == "not_taken" %}After 5 mins snooze active{% endif %}</span>
+                  </td>
                   <td class="row-actions">
                     <button class="btn-taken" onclick="setStatus({{ m.id }}, 'taken')">Taken</button>
-                    <button class="btn-not-taken" onclick="setStatus({{ m.id }}, 'not_taken')">Not Taken</button>
+                    <button class="btn-not-taken" onclick="setStatus({{ m.id }}, 'not_taken')">Not Taken • 5m Snooze</button>
                     <button class="btn-pending" onclick="setStatus({{ m.id }}, 'pending')">Pending</button>
                     <button class="btn-delete" onclick="deleteMed({{ m.id }})">Delete</button>
                   </td>
@@ -348,10 +336,11 @@
   <script>
     const TRIGGERED_KEY = "med_alerted_" + "{{ today }}";
     const SNOOZE_KEY = "med_snooze_until_" + "{{ today }}";
-    const SNOOZE_MS = 5 * 60 * 1000; // 5 minutes
+    const SNOOZE_MS = 5 * 60 * 1000; // Exact 5 minutes
 
     const alertedSet = new Set(JSON.parse(sessionStorage.getItem(TRIGGERED_KEY) || "[]"));
     const snoozeMap = JSON.parse(localStorage.getItem(SNOOZE_KEY) || "{}");
+    const snoozeTimers = {};
     let audioUnlocked = false;
 
     function saveSnoozeMap() {
@@ -377,9 +366,7 @@
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
-        if (ctx.state === "suspended") {
-          ctx.resume().catch(() => {});
-        }
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
         audioUnlocked = true;
         setTimeout(() => ctx.close().catch(() => {}), 200);
       } catch (_) {}
@@ -389,20 +376,20 @@
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
-        const notes = [880, 1046.5, 880, 1046.5];
+        const notes = [880, 1046.5, 880, 1046.5, 1174.66];
         notes.forEach((freq, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = "sine";
           osc.frequency.value = freq;
-          gain.gain.value = 0.24;
+          gain.gain.value = 0.25;
           osc.connect(gain);
           gain.connect(ctx.destination);
-          const startAt = ctx.currentTime + idx * 0.26;
+          const startAt = ctx.currentTime + idx * 0.25;
           osc.start(startAt);
           osc.stop(startAt + 0.2);
         });
-        setTimeout(() => ctx.close().catch(() => {}), 1600);
+        setTimeout(() => ctx.close().catch(() => {}), 1800);
       } catch (err) {
         console.log("Beep failed:", err);
       }
@@ -419,7 +406,7 @@
             await reg.showNotification(title, {
               body,
               icon: "/manifest.json",
-              vibrate: [200, 100, 200],
+              vibrate: [300, 150, 300],
               requireInteraction: true
             });
             return;
@@ -429,6 +416,72 @@
           new Notification(title, { body });
         } catch (_) {}
       }
+    }
+
+    function getMedicineMeta(id) {
+      const row = document.querySelector(`tr[data-med-id="${id}"]`);
+      return {
+        name: row?.dataset?.medName || "Medicine",
+        notes: row?.dataset?.medNotes || "After Food"
+      };
+    }
+
+    function clearSnoozeTimer(idStr) {
+      if (snoozeTimers[idStr]) {
+        clearTimeout(snoozeTimers[idStr]);
+        delete snoozeTimers[idStr];
+      }
+    }
+
+    function triggerSnoozeAlarm(idStr) {
+      const meta = getMedicineMeta(idStr);
+      showLocalReminderNotification(
+        "After 5 Mins Snooze Alarm",
+        `Time to take ${meta.name} (${meta.notes})!`
+      );
+      snoozeMap[idStr] = Date.now() + SNOOZE_MS;
+      saveSnoozeMap();
+      scheduleSnoozeTimer(idStr, SNOOZE_MS);
+      updateSnoozeLabels();
+    }
+
+    function scheduleSnoozeTimer(idStr, delayMs) {
+      clearSnoozeTimer(idStr);
+      const safeDelay = Math.max(0, Number(delayMs));
+      snoozeTimers[idStr] = setTimeout(() => {
+        triggerSnoozeAlarm(idStr);
+      }, safeDelay);
+    }
+
+    function updateSnoozeLabels() {
+      const now = Date.now();
+      for (const [idStr, dueAt] of Object.entries(snoozeMap)) {
+        const label = document.getElementById(`snooze-label-${idStr}`);
+        if (!label) continue;
+        const remMs = Math.max(0, Number(dueAt) - now);
+        const mins = Math.floor(remMs / 60000);
+        const secs = Math.floor((remMs % 60000) / 1000);
+        label.textContent = `After 5 mins snooze: ${mins}m ${String(secs).padStart(2, "0")}s left`;
+      }
+    }
+
+    function initAllSnoozeTimers() {
+      const now = Date.now();
+      for (const [idStr, dueAt] of Object.entries(snoozeMap)) {
+        const row = document.querySelector(`tr[data-med-id="${idStr}"]`);
+        if (!row || !row.classList.contains("status-not_taken")) {
+          delete snoozeMap[idStr];
+          continue;
+        }
+        const rem = Number(dueAt) - now;
+        if (rem <= 0) {
+          triggerSnoozeAlarm(idStr);
+        } else {
+          scheduleSnoozeTimer(idStr, rem);
+        }
+      }
+      saveSnoozeMap();
+      updateSnoozeLabels();
     }
 
     function urlBase64ToUint8Array(base64String) {
@@ -455,9 +508,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(sub)
         });
-        if (saveRes.ok) {
-          setStatusMsg("Subscribed");
-        }
+        if (saveRes.ok) setStatusMsg("Subscribed");
       } catch (_) {}
     }
 
@@ -469,14 +520,6 @@
       } catch (_) {}
     }
 
-    function getMedicineMeta(id) {
-      const row = document.querySelector(`tr[data-med-id="${id}"]`);
-      return {
-        name: row?.dataset?.medName || "Medicine",
-        notes: row?.dataset?.medNotes || "After Food"
-      };
-    }
-
     async function setStatus(id, status) {
       unlockAudioOnce();
       const res = await fetch(`/api/medicines/${id}/status`, {
@@ -486,14 +529,18 @@
       });
       if (!res.ok) return;
 
-      if (status === "taken") {
-        delete snoozeMap[String(id)];
+      const idStr = String(id);
+      if (status === "taken" || status === "pending") {
+        delete snoozeMap[idStr];
+        clearSnoozeTimer(idStr);
         saveSnoozeMap();
       } else if (status === "not_taken") {
-        snoozeMap[String(id)] = Date.now() + SNOOZE_MS;
+        const dueAt = Date.now() + SNOOZE_MS;
+        snoozeMap[idStr] = dueAt;
         saveSnoozeMap();
         const meta = getMedicineMeta(id);
-        showBanner(`Not Taken marked for ${meta.name}. Sound will repeat in 5 minutes.`);
+        showBanner(`Not Taken marked for ${meta.name}. After 5 mins snooze set — alarm will ring in 5:00.`);
+        playReminderBeep();
         setTimeout(() => location.reload(), 900);
         return;
       }
@@ -503,7 +550,9 @@
     async function deleteMed(id) {
       const res = await fetch(`/api/medicines/${id}/delete`, { method: "POST" });
       if (res.ok) {
-        delete snoozeMap[String(id)];
+        const idStr = String(id);
+        delete snoozeMap[idStr];
+        clearSnoozeTimer(idStr);
         saveSnoozeMap();
         location.reload();
       }
@@ -521,25 +570,8 @@
       return `${h}:${m}`;
     }
 
-    function checkSnoozedNotTaken() {
-      const now = Date.now();
-      let changed = false;
-      for (const [idStr, dueAt] of Object.entries(snoozeMap)) {
-        if (now >= Number(dueAt)) {
-          const meta = getMedicineMeta(idStr);
-          showLocalReminderNotification(
-            "Reminder Retry (Not Taken)",
-            `5 mins over: please take ${meta.name} (${meta.notes})`
-          );
-          snoozeMap[idStr] = now + SNOOZE_MS;
-          changed = true;
-        }
-      }
-      if (changed) saveSnoozeMap();
-    }
-
     async function checkDueReminders() {
-      checkSnoozedNotTaken();
+      initAllSnoozeTimers();
       try {
         const res = await fetch("/api/medicines/pending");
         if (!res.ok) return;
@@ -572,13 +604,13 @@
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
         .then(() => {
-          if (Notification.permission === "granted") {
-            enablePush();
-          }
+          if (Notification.permission === "granted") enablePush();
         })
         .catch(() => {});
     }
 
+    initAllSnoozeTimers();
+    setInterval(updateSnoozeLabels, 1000);
     checkDueReminders();
     setInterval(checkDueReminders, 15000);
   </script>
