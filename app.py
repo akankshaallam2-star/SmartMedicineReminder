@@ -272,7 +272,6 @@ def _handle_add_medicine():
         flash("Medicine reminder saved!")
         return redirect("/dashboard")
 
-    # Fallback HTML form if templates/add_medicine.html is not present.
     template_path = os.path.join(app.root_path, "templates", "add_medicine.html")
     if os.path.exists(template_path):
         return render_template("add_medicine.html", today=date.today().isoformat(), user=g.user)
@@ -303,4 +302,109 @@ def _handle_add_medicine():
           <input type="text" name="notes" placeholder="e.g. 1 tablet after lunch">
         </label>
         <label>
-          <input type="checkbox" name="send_now" value="1">
+          <input type="checkbox" name="send_now" value="1"> Send test notification now
+        </label>
+        <button type="submit">Save Medicine</button>
+      </form>
+      <p><a href="/dashboard">Back to Dashboard</a> | <a href="/logout">Logout</a></p>
+    </body>
+    </html>
+    """
+
+
+@app.route("/add-medicine", methods=["GET", "POST"])
+@login_required
+def add_medicine():
+    return _handle_add_medicine()
+
+
+@app.route("/add_medicine", methods=["GET", "POST"])
+@app.route("/add", methods=["GET", "POST"])
+@login_required
+def add_medicine_legacy():
+    return _handle_add_medicine()
+
+
+@app.route("/api/medicines/<int:med_id>/status", methods=["POST"])
+@login_required
+def update_medicine_status(med_id):
+    uid = g.user["id"]
+    medicines = MEDICINES_BY_USER.setdefault(uid, [])
+    payload = request.get_json(silent=True) or {}
+    status = (payload.get("status") or "").strip().lower()
+
+    if status not in ("pending", "taken", "not_taken"):
+        return jsonify({"error": "Invalid status"}), 400
+
+    for med in medicines:
+        if med["id"] == med_id:
+            med["status"] = status
+            return jsonify({"id": med_id, "status": status})
+
+    return jsonify({"error": "Medicine not found"}), 404
+
+
+@app.route("/api/medicines/pending")
+@login_required
+def pending_medicines():
+    uid = g.user["id"]
+    medicines = MEDICINES_BY_USER.get(uid, [])
+    pending = [m for m in medicines if m.get("status", "pending") != "taken"]
+    return jsonify({"pending": pending})
+
+
+@app.route("/service-worker.js")
+def service_worker():
+    response = send_from_directory("static", "service-worker.js", mimetype="application/javascript")
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/vapid-public-key")
+def vapid_public_key():
+    if not VAPID_PUBLIC_KEY:
+        return jsonify({"error": "VAPID_PUBLIC_KEY missing"}), 500
+    return jsonify({"publicKey": VAPID_PUBLIC_KEY})
+
+
+@app.route("/subscribe", methods=["POST"])
+@login_required
+def subscribe():
+    data = request.get_json(silent=True) or {}
+    endpoint = data.get("endpoint")
+    if not endpoint:
+        return jsonify({"error": "Invalid subscription"}), 400
+
+    uid = g.user["id"]
+    user_subs = SUBSCRIPTIONS_BY_USER.setdefault(uid, [])
+    existing = [s for s in user_subs if s.get("endpoint") != endpoint]
+    existing.append(data)
+    SUBSCRIPTIONS_BY_USER[uid] = existing
+    return jsonify({"status": "subscribed"}), 201
+
+
+def _resolve_vapid_private_key():
+    secret_path = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip() or VAPID_PRIVATE_KEY_FILE
+    if secret_path and os.path.exists(secret_path):
+        with open(secret_path, "rb") as f:
+            pem_bytes = f.read()
+        key = load_pem_private_key(pem_bytes, password=None)
+        clean_pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
+        tmp.write(clean_pem)
+        tmp.close()
+        return tmp.name, True
+
+    raw_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip() or VAPID_PRIVATE_KEY
+    cleaned = (raw_key or "").strip().strip('"').strip("'")
+    if not cleaned
+
