@@ -59,6 +59,7 @@
     }
     .actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 10px;
       align-items: center;
     }
@@ -231,6 +232,28 @@
       color: var(--muted);
       font-weight: 600;
     }
+    #missReasonModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      place-items: center;
+      z-index: 999;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #fff;
+      border-radius: 18px;
+      max-width: 400px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+    }
+    .reason-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
   </style>
 </head>
 <body>
@@ -242,6 +265,7 @@
       </div>
       <div class="actions">
         <a class="btn light" href="/add-medicine">+ Add Medicine</a>
+        <a class="btn" href="/doctor-report">🩺 Doctor Report</a>
         <a class="btn" href="/logout">Logout</a>
       </div>
     </div>
@@ -290,10 +314,16 @@
             <div class="snooze-note" id="snooze-label-{{ m.id }}">
               {% if m.status == "not_taken" %}After 5 mins snooze active{% endif %}
             </div>
+            {% if m.miss_reason %}
+              <div class="snooze-note">Reason: {{ m.miss_reason }}</div>
+            {% endif %}
           </div>
           <div class="med-actions">
             <button class="act-btn btn-taken" onclick="setStatus({{ m.id }}, 'taken')">Taken</button>
             <button class="act-btn btn-not-taken" onclick="setStatus({{ m.id }}, 'not_taken')">Not Taken • 5m Snooze</button>
+            {% if "After Food" in (m.notes or "") %}
+              <button class="act-btn btn-pending" onclick="logMeal({{ m.id }})">🍽️ I ate (30m)</button>
+            {% endif %}
             <button class="act-btn btn-pending" onclick="setStatus({{ m.id }}, 'pending')">Pending</button>
             <button class="act-btn btn-delete" onclick="deleteMed({{ m.id }})">Delete</button>
           </div>
@@ -304,15 +334,33 @@
     </div>
   </div>
 
+  <div id="missReasonModal">
+    <div class="modal-card">
+      <h3 style="margin:0 0 6px;">Why did you miss <span id="missMedName">this dose</span>?</h3>
+      <p style="margin:0 0 14px;color:#64748b;font-size:13px;">Tap a reason to save &amp; get a quick tip.</p>
+      <div class="reason-grid">
+        <button class="act-btn btn-not-taken" onclick="submitMissReason('Forgot')">Forgot</button>
+        <button class="act-btn btn-not-taken" onclick="submitMissReason('I ran out')">I ran out</button>
+        <button class="act-btn btn-not-taken" onclick="submitMissReason('Side effects')">Side effects</button>
+        <button class="act-btn btn-not-taken" onclick="submitMissReason('Asleep')">Asleep</button>
+      </div>
+      <button class="act-btn btn-pending" style="margin-top:12px;width:100%;" onclick="closeMissModal()">Cancel</button>
+    </div>
+  </div>
+
   <script>
     const TRIGGERED_KEY = "med_alerted_" + "{{ today }}";
     const SNOOZE_KEY = "med_snooze_until_" + "{{ today }}";
+    const MEAL_TIMER_KEY = "med_meal_30m_" + "{{ today }}";
     const SNOOZE_MS = 5 * 60 * 1000; // Exact 5 minutes
+    const MEAL_MS = 30 * 60 * 1000; // Exact 30 minutes
 
     const alertedSet = new Set(JSON.parse(sessionStorage.getItem(TRIGGERED_KEY) || "[]"));
     const snoozeMap = JSON.parse(localStorage.getItem(SNOOZE_KEY) || "{}");
+    const mealTimers = JSON.parse(localStorage.getItem(MEAL_TIMER_KEY) || "{}");
     const snoozeTimers = {};
     let audioUnlocked = false;
+    let activeMissMedId = null;
 
     function saveSnoozeMap() {
       localStorage.setItem(SNOOZE_KEY, JSON.stringify(snoozeMap));
@@ -473,6 +521,9 @@
     async function enablePush() {
       try {
         if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+        if (Notification.permission === "default") {
+          await Notification.requestPermission();
+        }
         if (Notification.permission !== "granted") return;
         const reg = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
         const keyRes = await fetch("/vapid-public-key");
@@ -536,6 +587,54 @@
       }
     }
 
+    function openMissModal(medId, medName) {
+      activeMissMedId = medId;
+      document.getElementById("missMedName").textContent = medName || "this dose";
+      document.getElementById("missReasonModal").style.display = "grid";
+    }
+
+    function closeMissModal() {
+      activeMissMedId = null;
+      document.getElementById("missReasonModal").style.display = "none";
+    }
+
+    async function submitMissReason(reason) {
+      if (!activeMissMedId) return;
+      const res = await fetch(`/api/medicines/${activeMissMedId}/miss-reason`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason })
+      });
+      const data = await res.json();
+      closeMissModal();
+      if (res.ok) {
+        showBanner(`Saved ("${reason}"): ${data.reply}`);
+        playReminderBeep();
+        setTimeout(() => location.reload(), 1100);
+      }
+    }
+
+    async function logMeal(medId) {
+      unlockAudioOnce();
+      const res = await fetch(`/api/medicines/${medId}/meal-logged`, { method: "POST" });
+      if (!res.ok) return;
+      const idStr = String(medId);
+      mealTimers[idStr] = Date.now() + MEAL_MS;
+      localStorage.setItem(MEAL_TIMER_KEY, JSON.stringify(mealTimers));
+      scheduleMealAlarm(idStr, MEAL_MS);
+      showBanner("Meal logged! Alarm set for 30 minutes after eating.");
+    }
+
+    function scheduleMealAlarm(idStr, delayMs) {
+      setTimeout(() => {
+        const meta = getMedicineMeta(idStr);
+        showLocalReminderNotification(
+          "Meal-Linked Reminder (30m)",
+          `Time to take ${meta.name} (${meta.notes}) after your meal!`
+        );
+      }, Math.max(0, Number(delayMs)));
+    }
+
     function getNowISTHHMM() {
       const parts = new Intl.DateTimeFormat("en-GB", {
         timeZone: "Asia/Kolkata",
@@ -571,13 +670,42 @@
       } catch (_) {}
     }
 
+    (function checkMissed30MinPrompt() {
+      const nowHHMM = getNowISTHHMM();
+      const [nh, nm] = nowHHMM.split(":").map(Number);
+      if (Number.isNaN(nh) || Number.isNaN(nm)) return;
+      const nowMins = nh * 60 + nm;
+
+      document.querySelectorAll(".med-card").forEach((card) => {
+        if (!card.classList.contains("status-pending")) return;
+        const metaText = card.querySelector(".med-meta")?.textContent || "";
+        const match = metaText.match(/Time:\s*(\d{2}):(\d{2})/);
+        if (!match) return;
+        const medMins = Number(match[1]) * 60 + Number(match[2]);
+        const medId = card.dataset.medId;
+        const promptKey = `missed30_${medId}_${match[1]}:${match[2]}`;
+        if (nowMins - medMins >= 30 && !sessionStorage.getItem(promptKey)) {
+          sessionStorage.setItem(promptKey, "1");
+          openMissModal(medId, card.dataset.medName);
+        }
+      });
+    })();
+
+    Object.entries(mealTimers).forEach(([idStr, dueAt]) => {
+      const rem = Number(dueAt) - Date.now();
+      if (rem > 0) scheduleMealAlarm(idStr, rem);
+    });
+
     document.getElementById("enablePushBtn").addEventListener("click", enablePush);
     document.getElementById("resetPushBtn").addEventListener("click", resetPush);
     document.getElementById("testSoundBtn").addEventListener("click", () => {
       showLocalReminderNotification("Medicine Reminder", "Test sound & notification!");
     });
 
-    document.addEventListener("pointerdown", unlockAudioOnce, { once: true });
+    document.addEventListener("pointerdown", () => {
+      unlockAudioOnce();
+      enablePush();
+    }, { once: true });
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
