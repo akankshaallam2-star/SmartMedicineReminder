@@ -32,6 +32,17 @@ except ImportError:
     WebPushException = Exception
     webpush = None
 
+try:
+    from push_service import (
+        current_ist_hhmm as _ps_current_ist_hhmm,
+        get_vapid_config as _ps_get_vapid_config,
+        send_push_to_subscription as _ps_send_push_to_subscription,
+    )
+except Exception:
+    _ps_current_ist_hhmm = None
+    _ps_get_vapid_config = None
+    _ps_send_push_to_subscription = None
+
 APP_TZ = ZoneInfo("Asia/Kolkata")
 
 app = Flask(__name__)
@@ -42,7 +53,10 @@ DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(app.root_path, "reminder.
 VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
 VAPID_PRIVATE_KEY_FILE = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip()
-VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
+VAPID_CLAIM_EMAIL = (
+    os.environ.get("VAPID_CLAIM_EMAIL", "").strip()
+    or os.environ.get("VAPID_CLAIMS_EMAIL", "mailto:admin@example.com").strip()
+)
 
 SENT_REMINDERS = set()
 _SCHEDULER_STARTED = False
@@ -51,6 +65,15 @@ _SCHEDULER_LOCK = threading.Lock()
 
 def now_ist():
     return datetime.now(APP_TZ)
+
+
+def current_hhmm_ist():
+    if _ps_current_ist_hhmm:
+        try:
+            return _ps_current_ist_hhmm()
+        except Exception:
+            pass
+    return now_ist().strftime("%H:%M")
 
 
 def open_db_connection():
@@ -582,13 +605,21 @@ def manifest():
 
 
 @app.route("/vapid-public-key")
+@app.route("/api/vapid-public-key")
 def vapid_public_key():
-    if not VAPID_PUBLIC_KEY:
+    pub_key = VAPID_PUBLIC_KEY
+    if not pub_key and _ps_get_vapid_config:
+        try:
+            pub_key, _, _ = _ps_get_vapid_config()
+        except Exception:
+            pub_key = ""
+    if not pub_key:
         return jsonify({"error": "VAPID_PUBLIC_KEY missing"}), 500
-    return jsonify({"publicKey": VAPID_PUBLIC_KEY})
+    return jsonify({"publicKey": pub_key})
 
 
 @app.route("/subscribe", methods=["POST"])
+@app.route("/api/save-subscription", methods=["POST"])
 @login_required
 def subscribe():
     data = request.get_json(silent=True) or {}
@@ -611,7 +642,7 @@ def subscribe():
             (uid, endpoint, sub_json),
         )
     db.commit()
-    return jsonify({"status": "subscribed"}), 201
+    return jsonify({"status": "subscribed", "ok": True}), 201
 
 
 def _resolve_vapid_private_key():
@@ -677,9 +708,6 @@ def _resolve_vapid_private_key():
 
 
 def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
-    if not webpush:
-        raise RuntimeError("pywebpush missing")
-
     subs = get_user_subscriptions(user_id)
     if not subs:
         return []
@@ -689,14 +717,51 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
         payload_obj["medicine_id"] = medicine_id
         payload_obj["tag"] = f"med-{medicine_id}"
     payload = json.dumps(payload_obj)
-    vapid_claims = {
-        "sub": VAPID_CLAIM_EMAIL if VAPID_CLAIM_EMAIL.startswith("mailto:") else f"mailto:{VAPID_CLAIM_EMAIL}"
-    }
-    pem_path, is_temp = _resolve_vapid_private_key()
 
     stale_ids = []
     errors = []
     sent_count = 0
+
+    # 1) ముందుగా push_service.py ద్వారా ప్రయత్నించండి (VAPID env keys సెట్ అయి ఉంటే)
+    if _ps_send_push_to_subscription:
+        used_push_service = False
+        for sub_id, sub in subs:
+            try:
+                res = _ps_send_push_to_subscription(
+                    subscription_dict=sub,
+                    title=title,
+                    body=body,
+                    url=url,
+                )
+                if isinstance(res, dict) and res.get("ok"):
+                    sent_count += 1
+                    used_push_service = True
+                elif isinstance(res, dict) and res.get("status_code") in (404, 410):
+                    stale_ids.append(sub_id)
+                    used_push_service = True
+                    errors.append(f"push_service({res.get('status_code')}): {res.get('error')}")
+            except Exception:
+                pass
+        if used_push_service and (sent_count > 0 or stale_ids):
+            delete_subscription_ids(stale_ids)
+            if errors and sent_count == 0:
+                raise RuntimeError(" | ".join(errors))
+            return errors
+
+    # 2) Fallback: app.py లోని PEM/raw-key resolver + pywebpush
+    if not webpush:
+        raise RuntimeError("pywebpush missing")
+
+    claim_email = (
+        os.environ.get("VAPID_CLAIM_EMAIL", "").strip()
+        or os.environ.get("VAPID_CLAIMS_EMAIL", "").strip()
+        or VAPID_CLAIM_EMAIL
+    )
+    vapid_claims = {
+        "sub": claim_email if claim_email.startswith("mailto:") else f"mailto:{claim_email}"
+    }
+    pem_path, is_temp = _resolve_vapid_private_key()
+
     try:
         for sub_id, sub in subs:
             try:
@@ -731,7 +796,7 @@ def _reminder_scheduler_loop():
     while True:
         try:
             current = now_ist()
-            now_str = current.strftime("%H:%M")
+            now_str = current_hhmm_ist()
             today_str = current.strftime("%Y-%m-%d")
             conn = open_db_connection()
             try:
@@ -777,6 +842,7 @@ start_reminder_scheduler()
 
 
 @app.route("/test-push", methods=["GET", "POST"])
+@app.route("/api/test-push", methods=["GET", "POST"])
 @login_required
 def test_push():
     uid = g.user["id"]
