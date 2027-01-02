@@ -196,6 +196,9 @@
 
     const TODAY_KEY = "{{ today }}";
     const SNOOZE_STORAGE_KEY = `med_snooze_${TODAY_KEY}_{{ user.id }}`;
+    const alarmChannel = ("BroadcastChannel" in window)
+      ? new BroadcastChannel(`med_alarm_sync_{{ user.id }}`)
+      : null;
 
     function loadJsonMap(key) {
       try {
@@ -266,6 +269,26 @@
       card.classList.add(status === "taken" ? "is-taken" : "is-alert");
     }
 
+    function applyStatusToDom(medId, status, snoozeUntil = 0) {
+      const idStr = String(medId);
+      stopAlarmLoop();
+
+      if (status === "taken") {
+        delete snoozeUntilByMed[idStr];
+      } else if (status === "not_taken") {
+        snoozeUntilByMed[idStr] = snoozeUntil || (Date.now() + SNOOZE_MS);
+      }
+      saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
+
+      const badge = document.getElementById(`badge-${medId}`);
+      if (badge) {
+        badge.textContent = status.replace("_", " ");
+        badge.className = `badge status-${status}`;
+      }
+      applyCardTheme(medId, status);
+      updateSnoozeLabels();
+    }
+
     function updateSnoozeLabels() {
       const nowMs = Date.now();
       document.querySelectorAll("[data-med-id]").forEach((card) => {
@@ -304,8 +327,21 @@
           return;
         }
         const data = await res.json();
-        const nowMs = Date.now();
+        const pendingIds = new Set((data.pending || []).map((m) => String(m.id)));
 
+        document.querySelectorAll("[data-med-id]").forEach((card) => {
+          const medId = card.getAttribute("data-med-id");
+          if (!pendingIds.has(String(medId)) && card.getAttribute("data-status") !== "taken") {
+            const badge = document.getElementById(`badge-${medId}`);
+            if (badge) {
+              badge.textContent = "taken";
+              badge.className = "badge status-taken";
+            }
+            applyCardTheme(medId, "taken");
+          }
+        });
+
+        const nowMs = Date.now();
         const activeDue = (data.pending || []).filter((m) => {
           if (m.status === "taken") return false;
           if (!isTimeDue(m.time)) return false;
@@ -324,24 +360,12 @@
     }
 
     async function setMedicineStatus(medId, status) {
-      const idStr = String(medId);
+      const snoozeUntil = status === "not_taken" ? Date.now() + SNOOZE_MS : 0;
+      applyStatusToDom(medId, status, snoozeUntil);
 
-      if (status === "taken") {
-        stopAlarmLoop();
-        delete snoozeUntilByMed[idStr];
-      } else if (status === "not_taken") {
-        stopAlarmLoop();
-        snoozeUntilByMed[idStr] = Date.now() + SNOOZE_MS;
+      if (alarmChannel) {
+        alarmChannel.postMessage({ type: "status_changed", medId, status, snoozeUntil });
       }
-      saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
-
-      const badge = document.getElementById(`badge-${medId}`);
-      if (badge) {
-        badge.textContent = status.replace("_", " ");
-        badge.className = `badge status-${status}`;
-      }
-      applyCardTheme(medId, status);
-      updateSnoozeLabels();
 
       try {
         await fetch(`/api/medicines/${medId}/status`, {
@@ -366,6 +390,10 @@
       const card = document.getElementById(`med-card-${medId}`);
       if (card) card.remove();
 
+      if (alarmChannel) {
+        alarmChannel.postMessage({ type: "deleted", medId });
+      }
+
       if (!document.querySelector('[data-med-id]')) {
         const emptyCard = document.createElement("div");
         emptyCard.id = "empty-state";
@@ -376,6 +404,30 @@
 
       await checkPendingAlarmLoop();
     }
+
+    if (alarmChannel) {
+      alarmChannel.onmessage = (event) => {
+        const msg = event.data || {};
+        if (msg.type === "status_changed") {
+          applyStatusToDom(msg.medId, msg.status, msg.snoozeUntil || 0);
+          checkPendingAlarmLoop();
+        } else if (msg.type === "deleted") {
+          stopAlarmLoop();
+          delete snoozeUntilByMed[String(msg.medId)];
+          saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
+          document.getElementById(`med-card-${msg.medId}`)?.remove();
+          checkPendingAlarmLoop();
+        }
+      };
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === SNOOZE_STORAGE_KEY) {
+        Object.assign(snoozeUntilByMed, loadJsonMap(SNOOZE_STORAGE_KEY));
+        updateSnoozeLabels();
+        checkPendingAlarmLoop();
+      }
+    });
 
     function urlBase64ToUint8Array(base64String) {
       const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
