@@ -5,6 +5,8 @@ import json
 import os
 import sqlite3
 import tempfile
+import threading
+import time
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
@@ -41,6 +43,9 @@ VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.co
 # Note: In production, store these in persistent storage (e.g., Postgres or Render Disk).
 SUBSCRIPTIONS_BY_USER = {}
 MEDICINES_BY_USER = {}
+SENT_REMINDERS = set()
+_SCHEDULER_STARTED = False
+_SCHEDULER_LOCK = threading.Lock()
 
 
 def get_db():
@@ -502,6 +507,46 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
     return errors
 
 
+def _reminder_scheduler_loop():
+    while True:
+        try:
+            now_str = time.strftime("%H:%M")
+            today_str = date.today().isoformat()
+            for uid, meds in list(MEDICINES_BY_USER.items()):
+                if not SUBSCRIPTIONS_BY_USER.get(uid):
+                    continue
+                for med in list(meds):
+                    med_time = (med.get("time") or "").strip()
+                    if not med_time or med.get("status") == "taken":
+                        continue
+                    key = (today_str, uid, med["id"], med_time)
+                    if med_time == now_str and key not in SENT_REMINDERS:
+                        SENT_REMINDERS.add(key)
+                        body = f"Time to take {med['name']}! ({med_time})"
+                        send_push_to_user(
+                            uid,
+                            title="Medicine Reminder",
+                            body=body,
+                            url="/dashboard",
+                            medicine_id=med["id"],
+                        )
+        except Exception as exc:
+            print("Scheduler error:", exc)
+        time.sleep(30)
+
+
+def start_reminder_scheduler():
+    global _SCHEDULER_STARTED
+    with _SCHEDULER_LOCK:
+        if _SCHEDULER_STARTED:
+            return
+        threading.Thread(target=_reminder_scheduler_loop, daemon=True).start()
+        _SCHEDULER_STARTED = True
+
+
+start_reminder_scheduler()
+
+
 # Remove or protect this route after testing is complete.
 @app.route("/test-push", methods=["GET", "POST"])
 @login_required
@@ -534,4 +579,5 @@ def test_push():
 
 
 if __name__ == "__main__":
+    start_reminder_scheduler()
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
