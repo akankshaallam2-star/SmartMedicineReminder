@@ -16,9 +16,11 @@
     .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
     .status-pending, .status-not_taken { background: #fee2e2; color: #991b1b; }
     .status-taken { background: #dcfce7; color: #166534; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
     .controls button { padding: 7px 12px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; }
     .btn-taken { background: #16a34a; color: #fff; }
     .btn-not-taken { background: #dc2626; color: #fff; }
+    .btn-delete { background: #334155; color: #fff; }
     .hidden-hooks { display: none !important; }
   </style>
 </head>
@@ -51,7 +53,7 @@
   {% if medicines %}
     {% for med in medicines %}
       {% set st = med.status or 'pending' %}
-      <div class="card" data-med-id="{{ med.id }}">
+      <div class="card" id="med-card-{{ med.id }}" data-med-id="{{ med.id }}">
         <div>
           <strong>{{ med.name }}</strong>
           <span id="badge-{{ med.id }}" class="badge status-{{ st }}">{{ st.replace('_', ' ') }}</span>
@@ -63,11 +65,12 @@
         <div class="controls">
           <button type="button" class="btn-taken" onclick="setMedicineStatus({{ med.id }}, 'taken')">Taken</button>
           <button type="button" class="btn-not-taken" onclick="setMedicineStatus({{ med.id }}, 'not_taken')">Not Taken</button>
+          <button type="button" class="btn-delete" onclick="deleteMedicine({{ med.id }})">Delete</button>
         </div>
       </div>
     {% endfor %}
   {% else %}
-    <div class="card">
+    <div id="empty-state" class="card">
       <div>No medicines added yet. Click <strong>+ Add Medicine</strong> to schedule one.</div>
     </div>
   {% endif %}
@@ -76,7 +79,7 @@
     let alarmTimer = null;
     let audioCtx = null;
     const snoozeUntilByMed = {};
-    const SNOOZE_MS = 5 * 60 * 1000; // 5 minutes
+    const SNOOZE_MS = 5 * 60 * 1000;
 
     function playAlarmBeep() {
       try {
@@ -160,6 +163,27 @@
       } else if (status === "not_taken") {
         snoozeUntilByMed[medId] = Date.now() + SNOOZE_MS;
         stopAlarmLoop();
+      }
+
+      await checkPendingAlarmLoop();
+    }
+
+    async function deleteMedicine(medId) {
+      const res = await fetch(`/api/medicines/${medId}/delete`, {
+        method: "POST",
+      });
+      if (!res.ok) return;
+
+      delete snoozeUntilByMed[medId];
+      const card = document.getElementById(`med-card-${medId}`);
+      if (card) card.remove();
+
+      if (!document.querySelector('[data-med-id]')) {
+        const emptyCard = document.createElement("div");
+        emptyCard.id = "empty-state";
+        emptyCard.className = "card";
+        emptyCard.innerHTML = '<div>No medicines added yet. Click <strong>+ Add Medicine</strong> to schedule one.</div>';
+        document.body.appendChild(emptyCard);
       }
 
       await checkPendingAlarmLoop();
