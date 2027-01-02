@@ -645,6 +645,33 @@ def subscribe():
     return jsonify({"status": "subscribed", "ok": True}), 201
 
 
+@app.route("/reset-push", methods=["GET", "POST"])
+@login_required
+def reset_push():
+    uid = g.user["id"]
+    db = get_db()
+    deleted = db.execute("DELETE FROM push_subscriptions WHERE user_id = ?", (uid,)).rowcount
+    db.commit()
+    return jsonify({"status": "cleared", "deleted": deleted})
+
+
+@app.route("/api/push-status")
+@login_required
+def push_status():
+    uid = g.user["id"]
+    subs = get_user_subscriptions(uid)
+    return jsonify(
+        {
+            "user_id": uid,
+            "subscriptions_count": len(subs),
+            "now_ist": current_hhmm_ist(),
+            "push_service_loaded": bool(_ps_send_push_to_subscription),
+            "vapid_public_key_set": bool(VAPID_PUBLIC_KEY),
+            "vapid_private_key_set": bool(VAPID_PRIVATE_KEY or VAPID_PRIVATE_KEY_FILE),
+        }
+    )
+
+
 def _resolve_vapid_private_key():
     secret_path = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip() or VAPID_PRIVATE_KEY_FILE
     if secret_path and os.path.exists(secret_path):
@@ -722,7 +749,6 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
     errors = []
     sent_count = 0
 
-    # 1) ముందుగా push_service.py ద్వారా ప్రయత్నించండి (VAPID env keys సెట్ అయి ఉంటే)
     if _ps_send_push_to_subscription:
         used_push_service = False
         for sub_id, sub in subs:
@@ -748,7 +774,6 @@ def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
                 raise RuntimeError(" | ".join(errors))
             return errors
 
-    # 2) Fallback: app.py లోని PEM/raw-key resolver + pywebpush
     if not webpush:
         raise RuntimeError("pywebpush missing")
 
