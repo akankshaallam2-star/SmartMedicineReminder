@@ -1,36 +1,69 @@
-self.addEventListener("push", (event) => {
-  let data = {};
-  try {
-    data = event.data ? event.data.json() : {};
-  } catch (_) {
-    data = {
-      title: "Medicine Reminder",
-      body: event.data ? event.data.text() : "Time to take medicine",
-    };
-  }
+const CACHE_NAME = 'medicine-reminder-sw-v2';
 
-  const title = data.title || "Medicine Reminder";
-  const options = {
-    body: data.body || "Time to take medicine",
-    icon: "/manifest.json",
-    badge: "/manifest.json",
-    tag: data.tag || "medicine-reminder",
-    renotify: true,
-    requireInteraction: true,
-    data: { url: data.url || "/dashboard" },
-  };
-
-  event.waitUntil(self.registration.showNotification(title, options));
+self.addEventListener('install', (event) => {
+  event.waitUntil(self.skipWaiting());
 });
 
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/dashboard";
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'Medicine Reminder',
+    body: 'Time to take your medicine.',
+    url: '/'
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = {
+        title: parsed.title || payload.title,
+        body: parsed.body || payload.body,
+        url: parsed.url || payload.url
+      };
+    } catch (err) {
+      const text = event.data.text();
+      if (text) {
+        payload.body = text;
+      }
+    }
+  }
+
+  const options = {
+    body: payload.body,
+    tag: 'medicine-reminder-alert',
+    renotify: true,
+    requireInteraction: true,
+    silent: false,
+    vibrate: [300, 150, 300, 150, 300],
+    data: {
+      url: payload.url || '/'
+    }
+  };
 
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+    self.registration.showNotification(payload.title, options)
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if ("focus" in client) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
           client.navigate(targetUrl);
           return client.focus();
         }
