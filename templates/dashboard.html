@@ -78,8 +78,28 @@
   <script>
     let alarmTimer = null;
     let audioCtx = null;
-    const snoozeUntilByMed = {};
     const SNOOZE_MS = 5 * 60 * 1000;
+
+    const TODAY_KEY = "{{ today }}";
+    const TAKEN_STORAGE_KEY = `med_taken_${TODAY_KEY}_{{ user.id }}`;
+    const SNOOZE_STORAGE_KEY = `med_snooze_${TODAY_KEY}_{{ user.id }}`;
+
+    function loadJsonMap(key) {
+      try {
+        return JSON.parse(localStorage.getItem(key) || "{}");
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveJsonMap(key, obj) {
+      try {
+        localStorage.setItem(key, JSON.stringify(obj));
+      } catch (_) {}
+    }
+
+    const takenByMed = loadJsonMap(TAKEN_STORAGE_KEY);
+    const snoozeUntilByMed = loadJsonMap(SNOOZE_STORAGE_KEY);
 
     function playAlarmBeep() {
       try {
@@ -123,6 +143,18 @@
       return `${hh}:${mm}` >= medTime;
     }
 
+    function syncBadgesFromTakenCache() {
+      Object.keys(takenByMed).forEach((id) => {
+        if (takenByMed[id]) {
+          const badge = document.getElementById(`badge-${id}`);
+          if (badge) {
+            badge.textContent = "taken";
+            badge.className = "badge status-taken";
+          }
+        }
+      });
+    }
+
     async function checkPendingAlarmLoop() {
       try {
         const res = await fetch("/api/medicines/pending");
@@ -131,8 +163,9 @@
         const nowMs = Date.now();
 
         const activeDue = (data.pending || []).filter((m) => {
+          if (m.status === "taken" || takenByMed[String(m.id)]) return false;
           if (!isTimeDue(m.time)) return false;
-          const snoozeEnd = snoozeUntilByMed[m.id] || 0;
+          const snoozeEnd = Number(snoozeUntilByMed[String(m.id)] || 0);
           return nowMs >= snoozeEnd;
         });
 
@@ -145,12 +178,21 @@
     }
 
     async function setMedicineStatus(medId, status) {
-      const res = await fetch(`/api/medicines/${medId}/status`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      if (!res.ok) return;
+      const idStr = String(medId);
+
+      if (status === "taken") {
+        takenByMed[idStr] = true;
+        delete snoozeUntilByMed[idStr];
+        saveJsonMap(TAKEN_STORAGE_KEY, takenByMed);
+        saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
+        stopAlarmLoop();
+      } else if (status === "not_taken") {
+        delete takenByMed[idStr];
+        snoozeUntilByMed[idStr] = Date.now() + SNOOZE_MS;
+        saveJsonMap(TAKEN_STORAGE_KEY, takenByMed);
+        saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
+        stopAlarmLoop();
+      }
 
       const badge = document.getElementById(`badge-${medId}`);
       if (badge) {
@@ -158,23 +200,29 @@
         badge.className = `badge status-${status}`;
       }
 
-      if (status === "taken") {
-        delete snoozeUntilByMed[medId];
-      } else if (status === "not_taken") {
-        snoozeUntilByMed[medId] = Date.now() + SNOOZE_MS;
-        stopAlarmLoop();
-      }
+      try {
+        await fetch(`/api/medicines/${medId}/status`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+      } catch (_) {}
 
       await checkPendingAlarmLoop();
     }
 
     async function deleteMedicine(medId) {
+      const idStr = String(medId);
       const res = await fetch(`/api/medicines/${medId}/delete`, {
         method: "POST",
       });
       if (!res.ok) return;
 
-      delete snoozeUntilByMed[medId];
+      delete takenByMed[idStr];
+      delete snoozeUntilByMed[idStr];
+      saveJsonMap(TAKEN_STORAGE_KEY, takenByMed);
+      saveJsonMap(SNOOZE_STORAGE_KEY, snoozeUntilByMed);
+
       const card = document.getElementById(`med-card-${medId}`);
       if (card) card.remove();
 
@@ -241,6 +289,7 @@
     }, { passive: true });
 
     window.addEventListener("load", () => {
+      syncBadgesFromTakenCache();
       subscribePush(true).catch(() => {});
       checkPendingAlarmLoop();
       setInterval(checkPendingAlarmLoop, 10000);
