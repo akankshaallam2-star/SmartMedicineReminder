@@ -406,5 +406,14 @@ def _resolve_vapid_private_key():
 
     raw_key = os.environ.get("VAPID_PRIVATE_KEY", "").strip() or VAPID_PRIVATE_KEY
     cleaned = (raw_key or "").strip().strip('"').strip("'")
-    if not cleaned
+    if not cleaned:
+        raise ValueError("VAPID_PRIVATE_KEY_FILE or VAPID_PRIVATE_KEY is missing")
+
+    text = cleaned.replace("\\r", "").replace("\\n", "\n").replace("\r", "").strip()
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+    if lines and lines[0].startswith("-----BEGIN") and lines[-1].startswith("-----END"):
+        header, footer = lines[0], lines[-1]
+        body = "".join(lines[1:-1]).replace(" ", "")
+        wrapped = "\n".join(body[i:i + 64] for i
 
