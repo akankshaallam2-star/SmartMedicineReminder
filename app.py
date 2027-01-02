@@ -6,6 +6,7 @@ import os
 import sqlite3
 import tempfile
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from flask import (
     Flask,
@@ -37,7 +38,7 @@ VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
 VAPID_PRIVATE_KEY_FILE = os.environ.get("VAPID_PRIVATE_KEY_FILE", "").strip()
 VAPID_CLAIM_EMAIL = os.environ.get("VAPID_CLAIM_EMAIL", "mailto:admin@example.com").strip()
 
-# Note: In production, store these in a persistent database (e.g., Postgres or Render Disk).
+# Note: In production, store these in persistent storage (e.g., Postgres or Render Disk).
 SUBSCRIPTIONS_BY_USER = {}
 MEDICINES_BY_USER = {}
 
@@ -415,5 +416,122 @@ def _resolve_vapid_private_key():
     if lines and lines[0].startswith("-----BEGIN") and lines[-1].startswith("-----END"):
         header, footer = lines[0], lines[-1]
         body = "".join(lines[1:-1]).replace(" ", "")
-        wrapped = "\n".join(body[i:i + 64] for i
+        wrapped = "\n".join(body[i : i + 64] for i in range(0, len(body), 64))
+        pem_text = f"{header}\n{wrapped}\n{footer}\n"
+    else:
+        pem_text = "\n".join(lines) + "\n"
 
+    try:
+        key = load_pem_private_key(pem_text.encode("utf-8"), password=None)
+    except Exception as exc:
+        body_str = "".join(lines[1:-1]) if len(lines) >= 3 else ""
+        if not body_str and len(lines) == 1:
+            padded = lines[0] + "=" * (-len(lines[0]) % 4)
+            try:
+                raw_bytes = base64.urlsafe_b64decode(padded.encode("utf-8"))
+                if len(raw_bytes) == 32:
+                    key = ec.derive_private_key(int.from_bytes(raw_bytes, "big"), ec.SECP256R1())
+                else:
+                    raise ValueError(f"Unexpected raw key length: {len(raw_bytes)}")
+            except Exception as raw_exc:
+                raise ValueError(f"PEM/raw key check failed: {raw_exc}") from raw_exc
+        else:
+            raise ValueError(
+                f"PEM check failed (lines={len(lines)}, body_len={len(body_str)}): {exc}"
+            ) from exc
+
+    clean_pem = key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    tmp = tempfile.NamedTemporaryFile(mode="wb", suffix=".pem", delete=False)
+    tmp.write(clean_pem)
+    tmp.close()
+    return tmp.name, True
+
+
+def send_push_to_user(user_id, title, body, url="/dashboard", medicine_id=None):
+    if not webpush:
+        raise RuntimeError("pywebpush missing")
+
+    subs = SUBSCRIPTIONS_BY_USER.get(user_id, [])
+    if not subs:
+        return []
+
+    payload_obj = {"title": title, "body": body, "url": url}
+    if medicine_id is not None:
+        payload_obj["medicine_id"] = medicine_id
+        payload_obj["tag"] = f"med-{medicine_id}"
+    payload = json.dumps(payload_obj)
+    vapid_claims = {
+        "sub": VAPID_CLAIM_EMAIL if VAPID_CLAIM_EMAIL.startswith("mailto:") else f"mailto:{VAPID_CLAIM_EMAIL}"
+    }
+    pem_path, is_temp = _resolve_vapid_private_key()
+
+    remaining = []
+    errors = []
+    try:
+        for sub in subs:
+            try:
+                webpush(
+                    subscription_info=sub,
+                    data=payload,
+                    vapid_private_key=pem_path,
+                    vapid_claims=vapid_claims,
+                )
+                remaining.append(sub)
+            except WebPushException as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                errors.append(f"WebPushException({status}): {exc}")
+                if status not in (403, 404, 410):
+                    remaining.append(sub)
+            except Exception as exc:
+                errors.append(f"{type(exc).__name__}: {exc}")
+                remaining.append(sub)
+    finally:
+        if is_temp:
+            try:
+                os.remove(pem_path)
+            except OSError:
+                pass
+
+    SUBSCRIPTIONS_BY_USER[user_id] = remaining
+    if errors and not remaining:
+        raise RuntimeError(" | ".join(errors))
+    return errors
+
+
+# Remove or protect this route after testing is complete.
+@app.route("/test-push", methods=["GET", "POST"])
+@login_required
+def test_push():
+    uid = g.user["id"]
+    subs = SUBSCRIPTIONS_BY_USER.get(uid, [])
+    if not subs:
+        return jsonify({"error": "No subscriptions found. Enable notifications first."}), 400
+    medicines = MEDICINES_BY_USER.get(uid, [])
+    pending_med = next((m for m in medicines if m.get("status", "pending") != "taken"), None)
+    med_id = pending_med["id"] if pending_med else None
+    try:
+        errors = send_push_to_user(
+            uid,
+            title="Medicine Reminder",
+            body="Time to take your medicine!",
+            url="/dashboard",
+            medicine_id=med_id,
+        )
+        return jsonify(
+            {
+                "status": "sent",
+                "subscribers": len(SUBSCRIPTIONS_BY_USER.get(uid, [])),
+                "medicine_id": med_id,
+                "errors": errors,
+            }
+        )
+    except Exception as exc:
+        return jsonify({"error": f"{type(exc).__name__}: {exc}"}), 500
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
